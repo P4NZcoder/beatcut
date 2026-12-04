@@ -20,7 +20,7 @@
    COLOUR and TYPE: graphite ground, lime accent, purple text track, amber subs, blue video, green music; IBM Plex Sans Thai UI; Kanit/Prompt/Mitr/Anton on video.
    LAYOUT: desktop 3 columns (agent | viewer | tabs) + full-width timeline; phone stacks viewer, tabs, agent, timeline. */
 :root{color-scheme:dark;--bg:#0e110f;--p:#161a17;--p2:#1d221e;--ln:#2a312b;--ink:#e8eee5;--mu:#8e998f;--ac:#c6f432;--tt:#8b6cf6;--sb:#e0a526;--vd:#3d6fd6;--mz:#2fbf71;--er:#ff6b5b}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -180,13 +180,16 @@ a{color:var(--ac)}
     </div>
 
     <div class="pane" id="p-subs">
-      <details open><summary>1. ถอดเสียงอัตโนมัติ (ElevenLabs)</summary>
+      <details open><summary>1. ถอดเสียงอัตโนมัติ</summary>
         <div class="set" style="margin-top:8px">
-          <label class="full">ElevenLabs API key (เก็บไว้ในเครื่องนี้เท่านั้น)<input id="elKey" type="password" autocomplete="off" placeholder="sk_…"></label>
+          <label class="full">ตัวถอดเสียง<select id="asrEng"><option value="whisper" selected>Whisper ฟรี รันในเครื่อง (ไม่ต้องใช้ key)</option><option value="el">ElevenLabs (แม่นที่สุด ต้องมี API key)</option></select></label>
+          <label class="full" id="wmBox">โมเดล Whisper<select id="asrModel"><option value="onnx-community/whisper-base">base · เร็ว โหลดครั้งแรก ~80 MB</option><option value="onnx-community/whisper-small" selected>small · ไทยแม่นกว่า โหลดครั้งแรก ~250 MB</option></select></label>
+          <label class="full" id="elBox" hidden>ElevenLabs API key (เก็บไว้ในเครื่องนี้เท่านั้น)<input id="elKey" type="password" autocomplete="off" placeholder="sk_…"></label>
           <label>ภาษา<select id="elLang"><option value="th">ไทย</option><option value="en">อังกฤษ</option><option value="">ตรวจเอง</option></select></label>
           <label>&nbsp;<button class="btn" id="bTrans" type="button" disabled>ถอดเสียงคลิปที่มีเสียง</button></label>
         </div>
-        <p class="note" id="transNote">ใช้ได้เมื่อเปิดแอปจากเว็บของคุณเอง (เช่น GitHub Pages) หน้าในลิงก์ Claude เชื่อมต่อเว็บอื่นไม่ได้</p>
+        <div class="bar" id="asrBar" hidden><div></div></div>
+        <p class="note" id="transNote">Whisper ใช้ได้เมื่อเปิดจาก GitHub Pages ครั้งแรกจะโหลดโมเดลนาน จากนั้นเบราว์เซอร์จำไว้ ไฟล์เสียงไม่ถูกส่งออกจากเครื่อง</p>
       </details>
       <details open><summary>2. หรือวางบทพูด ให้ระบบจัดเวลาตามเสียงพูด</summary>
         <textarea id="script" placeholder="วางข้อความที่พูดในคลิป แล้วกดจัดซับ ระบบจะแบ่งเป็นท่อนสั้นๆ และวางตรงช่วงที่มีเสียงพูด" style="margin-top:8px"></textarea>
@@ -239,7 +242,7 @@ const fmt=s=>{s=Math.max(0,s);return String(Math.floor(s/60)).padStart(2,'0')+':
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* ---------- settings ---------- */
-const SET=['subMode','subAcc','prompt','oDur','oEvery','oAsp','oRes','oTitle','oSub','oPunch','oTalk','vMusic','vClip','oDuck','subWords','subPos','elLang','oSnap'];
+const SET=['asrEng','asrModel','subMode','subAcc','prompt','oDur','oEvery','oAsp','oRes','oTitle','oSub','oPunch','oTalk','vMusic','vClip','oDuck','subWords','subPos','elLang','oSnap'];
 const save=()=>{const o={g:S.grade,ss:S.subStyle};SET.forEach(id=>{const e=$(id);o[id]=e.type==='checkbox'?e.checked:e.value});ls.set('beatcut2',JSON.stringify(o))};
 try{const o=JSON.parse(ls.get('beatcut2')||'null');if(o){SET.forEach(id=>{if(o[id]!==undefined){const e=$(id);if(e.type==='checkbox')e.checked=o[id];else e.value=o[id]}});if(o.g in GRADES)S.grade=o.g;if(o.ss in SUBSTY)S.subStyle=o.ss}}catch(e){}
 $('elKey').value=ls.get('beatcut_el')||'';$('pxKey').value=ls.get('beatcut_px')||'';$('pxKey').onchange=()=>{ls.set('beatcut_px',$('pxKey').value.trim());$('bAuto').disabled=!S.clips.length&&!$('pxKey').value.trim()};$('bAuto').disabled=!$('pxKey').value.trim();$('elKey').onchange=()=>{ls.set('beatcut_el',$('elKey').value.trim());updBtns()};
@@ -451,7 +454,7 @@ async function makePlayers(){
 async function resetPlayers(from){await Promise.all(S.segs.map((s,i)=>{const v=S.players[i];if(v&&v.tagName==='VIDEO'){v.pause();const lt=from>s.start&&from<s.start+s.len?from-s.start:0;return seek(v,s.inPt+lt)}}))}
 function updBtns(){const has=!!S.segs.length;$('bPlay').disabled=!has;$('bExport').disabled=!has;$('bAddText').disabled=!has;$('bAlign').disabled=!has;
   const subs=S.texts.some(x=>x.kind==='sub');$('bPolish').disabled=!subs;$('bSrtOut').disabled=!subs;$('bClearSub').disabled=!subs;
-  $('bTrans').disabled=!(S.clips.some(c=>c.audio)&&$('elKey').value.trim());$('bUndo').disabled=!U.length;$('bRedo').disabled=!R.length}
+  $('bTrans').disabled=!(S.clips.some(c=>c.audio)&&($('asrEng').value==='whisper'||$('elKey').value.trim()));$('bUndo').disabled=!U.length;$('bRedo').disabled=!R.length}
 
 /* ---------- text layers ---------- */
 const U=[],R=[];
@@ -644,7 +647,7 @@ function tokensFromWords(){const out=[];S.segs.forEach(s=>{const ws=s.aud&&s.cli
   ws.forEach(w=>{if(w.e<=s.inPt||w.s>=s.inPt+s.len)return;out.push({text:w.text,s:s.start+Math.max(0,w.s-s.inPt),e:s.start+Math.min(s.len,w.e-s.inPt),sp:w.sp})});out.push({text:' ',s:s.start+s.len,e:s.start+s.len,sp:true,brk:true})});return out}
 function fullFromTokens(tk){const N=+$('subWords').value,MC=maxChars(),out=[];let cur=null;
   const flush=()=>{if(cur&&cur.text.trim()){cur.text=cur.text.trim();out.push(cur)}cur=null};
-  tk.forEach(w=>{if(w.sp){if(w.brk)flush();else if(cur)cur.text+=thai(cur.text)?'':' ';return}
+  tk.forEach(w=>{if(w.sp){if(w.brk)flush();else if(cur)cur.sp=1;return}if(cur&&cur.sp){if(!thai(cur.text.slice(-1))||!thai(w.text.trim()[0]||''))cur.text+=' ';cur.sp=0}
     if(cur&&(cur.n>=N||cur.text.length+w.text.length>MC||w.s-cur.e>.45))flush();
     if(!cur)cur={text:'',s:w.s,e:w.e,n:0};cur.text+=w.text;cur.e=w.e;cur.n++;if(/[.!?,]$/.test(w.text))flush()});flush();return out}
 function phrase(tk,a,b){let t='';for(let i=a;i<=b;i++){const w=tk[i];if(w.sp){if(t&&!thai(t))t+=' '}else t+=w.text.trim()}return t.trim()}
@@ -688,13 +691,37 @@ async function toWav(buf){const sr=16000,oc=new OfflineAudioContext(1,Math.ceil(
   const ab=new ArrayBuffer(44+d.length*2),v=new DataView(ab),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF');v.setUint32(4,36+d.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,d.length*2,true);
   for(let i=0;i<d.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);return new Blob([ab],{type:'audio/wav'})}
-$('bTrans').onclick=async()=>{const key=$('elKey').value.trim(),list=S.clips.filter(c=>c.audio&&(c.useAudio||c.on));if(!key||!list.length)return;$('bTrans').disabled=true;let ok=0,err='';
-  for(const c of list){$('transNote').textContent=`กำลังถอดเสียง ${c.name}…`;
-    try{const fd=new FormData();fd.append('model_id','scribe_v2');fd.append('file',await toWav(c.audio),'clip.wav');if($('elLang').value)fd.append('language_code',$('elLang').value);fd.append('timestamps_granularity','word');fd.append('tag_audio_events','false');
-      const r=await fetch('https://api.elevenlabs.io/v1/speech-to-text',{method:'POST',headers:{'xi-api-key':key},body:fd});
-      if(!r.ok){err='ElevenLabs ตอบ '+r.status+(r.status===401?' (key ไม่ถูกต้อง)':'');break}
-      const j=await r.json();c.words=(j.words||[]).filter(w=>w.type!=='audio_event').map(w=>({text:w.text,s:w.start,e:w.end,sp:w.type==='spacing'}));c.useAudio=true;ok++}
-    catch(e){err='เชื่อมต่อ ElevenLabs ไม่ได้ ถ้าเปิดจากลิงก์ Claude ให้ใช้วิธีวางบทแทน';break}}
+const engUI=()=>{const w=$('asrEng').value==='whisper';$('wmBox').hidden=!w;$('elBox').hidden=w;updBtns()};$('asrEng').addEventListener('change',engUI);
+async function pcm16k(buf){const sr=16000,oc=new OfflineAudioContext(1,Math.ceil(buf.duration*sr),sr),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
+const WK=`import {pipeline,env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+env.allowLocalModels=false;let asr=null,cur='';
+async function load(model,gpu){return pipeline('automatic-speech-recognition',model,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',progress_callback:p=>self.postMessage({type:'progress',p})})}
+self.onmessage=async e=>{const d=e.data;try{
+  if(!asr||cur!==d.model){let gpu=false;try{gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(x){}
+    try{asr=await load(d.model,gpu)}catch(x){if(!gpu)throw x;asr=await load(d.model,false)}cur=d.model;self.postMessage({type:'ready'})}
+  const out=await asr(d.audio,{language:d.lang||null,task:'transcribe',chunk_length_s:30,stride_length_s:5,return_timestamps:true});
+  self.postMessage({type:'done',out})}catch(err){self.postMessage({type:'error',msg:String(err&&err.message||err)})}};`;
+let worker=null;
+function whisper(audio,lang){return new Promise((res,rej)=>{
+  if(!worker){try{worker=new Worker(URL.createObjectURL(new Blob([WK],{type:'text/javascript'})),{type:'module'})}catch(e){return rej(new Error('เบราว์เซอร์นี้รัน Whisper ไม่ได้'))}}
+  const files={};const bar=$('asrBar');bar.hidden=false;
+  worker.onmessage=e=>{const d=e.data;
+    if(d.type==='progress'&&d.p&&d.p.file&&d.p.total){files[d.p.file]=[d.p.loaded||0,d.p.total];const L=Object.values(files).reduce((a,f)=>a+f[0],0),T=Object.values(files).reduce((a,f)=>a+f[1],0);bar.firstElementChild.style.width=(L/T*100)+'%';$('transNote').textContent=`กำลังโหลดโมเดล ${(L/1048576).toFixed(0)}/${(T/1048576).toFixed(0)} MB (ครั้งแรกครั้งเดียว)`}
+    else if(d.type==='ready'){$('transNote').textContent='โหลดโมเดลแล้ว กำลังฟังเสียง…';bar.firstElementChild.style.width='100%'}
+    else if(d.type==='done'){bar.hidden=true;res(d.out)}else if(d.type==='error'){bar.hidden=true;rej(new Error(d.msg))}};
+  worker.onerror=e=>{bar.hidden=true;rej(new Error('โหลด Whisper ไม่ได้ ถ้าเปิดจากลิงก์ Claude ให้เปิดจาก GitHub Pages แทน'))};
+  worker.postMessage({model:$('asrModel').value,audio,lang},[audio.buffer])})}
+function chunksToWords(chunks,dur){const out=[];(chunks||[]).forEach((c,i)=>{const s=c.timestamp&&c.timestamp[0]!=null?c.timestamp[0]:0;let e=c.timestamp&&c.timestamp[1]!=null?c.timestamp[1]:((chunks[i+1]&&chunks[i+1].timestamp[0])||dur);if(e<=s)e=s+.5;
+  const t=(c.text||'').trim();if(!t)return;const ws=words(t),L=Math.max(1,t.length);let o=0;ws.forEach(w=>{const a=s+(e-s)*o/L;o+=w.length;out.push({text:w,s:a,e:s+(e-s)*o/L,sp:!w.trim()})});out.push({text:' ',s:e,e,sp:true})});return out}
+async function transcribe(c){const lang=$('elLang').value;
+  if($('asrEng').value==='whisper'){const out=await whisper(await pcm16k(c.audio),lang==='th'?'thai':lang==='en'?'english':null);return chunksToWords(out.chunks||[{timestamp:[0,c.audio.duration],text:out.text}],c.audio.duration)}
+  const key=$('elKey').value.trim(),fd=new FormData();fd.append('model_id','scribe_v2');fd.append('file',await toWav(c.audio),'clip.wav');if(lang)fd.append('language_code',lang);fd.append('timestamps_granularity','word');fd.append('tag_audio_events','false');
+  let r;try{r=await fetch('https://api.elevenlabs.io/v1/speech-to-text',{method:'POST',headers:{'xi-api-key':key},body:fd})}catch(e){throw new Error('เชื่อมต่อ ElevenLabs ไม่ได้ ถ้าเปิดจากลิงก์ Claude ให้เปิดจาก GitHub Pages')}
+  if(!r.ok)throw new Error('ElevenLabs ตอบ '+r.status+(r.status===401?' (key ไม่ถูกต้อง)':''));
+  const j=await r.json();return (j.words||[]).filter(w=>w.type!=='audio_event').map(w=>({text:w.text,s:w.start,e:w.end,sp:w.type==='spacing'}))}
+$('bTrans').onclick=async()=>{const list=S.clips.filter(c=>c.audio&&(c.useAudio||c.on));if(!list.length)return;$('bTrans').disabled=true;let ok=0,err='';
+  for(const [i,c] of list.entries()){$('transNote').textContent=`กำลังถอดเสียง ${i+1}/${list.length}: ${c.name}…`;
+    try{c.words=await transcribe(c);c.useAudio=true;ok++}catch(e){err=e.message;break}}
   $('transNote').textContent=ok?`ถอดเสียงแล้ว ${ok} คลิป`+(err?' · '+err:''):err;$('bTrans').disabled=false;
   if(ok){refreshPool();if(S.segs.length){const o=[...S.order];S.clips.filter(c=>c.on&&c.words&&!o.includes(c)).forEach(c=>o.splice(1,0,c));await build(o);await subsFromWords();$('transNote').textContent+=` · ใส่ซับแล้ว ${S.texts.filter(x=>x.kind==='sub').length} ท่อน`}}};
 async function subsFromWords(){const tk=tokensFromWords();if(tk.some(w=>!w.sp))await makeSubs(tk)}
@@ -751,7 +778,7 @@ $('bSave').onclick=async()=>{if(!lastBlob)return;const dl=await getDL();
   try{await dl.save({filename:lastName,data:lastBlob});$('resInfo').textContent='บันทึกแล้ว: '+lastName}catch(e){$('resInfo').textContent='ยังไม่ได้บันทึก ('+(e&&e.message||'ถูกยกเลิก')+')'}};
 
 demoMusic().catch(()=>{$('musicInfo').textContent='เลือกเพลงเพื่อเริ่ม'});
-drawInsp();updBtns();
+drawInsp();engUI();
 Promise.all(Object.entries(FONTS).map(([f,w])=>document.fonts.load(`${w} 40px "${f}"`))).then(redraw).catch(()=>{});
 }
 </script>
