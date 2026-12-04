@@ -14,24 +14,31 @@
 <style>
 @font-face{font-family:"Anuphan";src:url(fonts/Anuphan-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:"Anuphan";src:url(fonts/Anuphan-SemiBold.ttf) format("truetype");font-weight:600;font-display:swap}
-/* VOICE: a compact night-time edit suite, calm and precise, nothing decorative.
-   IDEA: an NLE: media pool, viewer you can grab text in, sub / text / video / music tracks with beat ticks.
-   PICTURE: the live viewer canvas playing the cut, with draggable text and the beat-ruled timeline under it.
-   COLOUR and TYPE: graphite ground, lime accent, purple text track, amber subs, blue video, green music; IBM Plex Sans Thai UI; Kanit/Prompt/Mitr/Anton on video.
-   LAYOUT: desktop 3 columns (agent | viewer | tabs) + full-width timeline; phone stacks viewer, tabs, agent, timeline. */
+/* VOICE: a pocket edit suite at night, quiet chrome so the picture leads.
+   IDEA: the familiar NLE shell: viewer in the middle, timeline under it, a rail of tool tabs that opens one panel at a time.
+   PICTURE: the live viewer canvas with grabbable text, the beat-ruled multi-track timeline below.
+   COLOUR and TYPE: graphite ground, lime for action and selection, purple text, amber subs, blue video, green music; IBM Plex Sans Thai UI.
+   LAYOUT: desktop rail | panel | viewer over full-width timeline; phone viewer, timeline, panel, bottom tab bar. */
 :root{color-scheme:dark;--bg:#0e110f;--p:#161a17;--p2:#1d221e;--ln:#2a312b;--ink:#e8eee5;--mu:#8e998f;--ac:#c6f432;--tt:#8b6cf6;--sb:#e0a526;--vd:#3d6fd6;--mz:#2fbf71;--er:#ff6b5b}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-.top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--ln)}
-.top b{font-weight:600;font-size:16px}.top .dot{width:10px;height:10px;border-radius:3px;background:var(--ac)}
-.top .proj{margin-inline-start:auto;color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.app{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr) minmax(0,380px);grid-template-areas:"ag vw pl" "tl tl tl";gap:1px;background:var(--ln)}
-.app>section{background:var(--bg);padding:14px 16px}
-.ag{grid-area:ag;display:flex;flex-direction:column;gap:12px}.vw{grid-area:vw;display:flex;flex-direction:column;align-items:center;gap:10px}
-.pl{grid-area:pl;display:flex;flex-direction:column;gap:12px}.tl{grid-area:tl}
+.app{height:100dvh;display:grid;grid-template-columns:84px minmax(0,360px) minmax(0,1fr);grid-template-rows:52px minmax(0,1fr) auto;grid-template-areas:"hd hd hd" "rail panel view" "rail tl tl"}
+.app.closed{grid-template-columns:84px 0 minmax(0,1fr)}.app.closed .panel{display:none}
+.hd{grid-area:hd;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--ln);background:var(--bg)}
+.hd .dot{width:10px;height:10px;border-radius:3px;background:var(--ac);flex:none}.hd b{font-weight:600}
+.hd .proj{color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.rail{grid-area:rail;border-right:1px solid var(--ln);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow-y:auto;background:var(--bg)}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;border:0;border-radius:10px;background:none;color:var(--mu);font-size:12px;padding:6px 2px}
+.rail button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail button:hover{color:var(--ink)}
+.rail button[aria-selected=true]{background:var(--p2);color:var(--ac)}
+.panel{grid-area:panel;border-right:1px solid var(--ln);overflow-y:auto;padding:14px 16px 24px;background:var(--bg)}
+.panel h3{font-size:16px;font-weight:600;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.view{grid-area:view;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;min-height:0;background:#090b0a}
+.tl{grid-area:tl;border-top:1px solid var(--ln);padding:8px 12px 10px;background:var(--bg)}
 h2{font-size:13px;font-weight:600;color:var(--mu);margin:0;display:flex;align-items:center;gap:8px}
 .pill{background:var(--ac);color:#111;border-radius:6px;padding:0 7px;font-size:12px;font-weight:600}
 textarea{width:100%;min-height:96px;resize:vertical;background:var(--p);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.5}
@@ -39,7 +46,8 @@ textarea{width:100%;min-height:96px;resize:vertical;background:var(--p);border:1
 .btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--ln);background:var(--p2);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink)}
 .btn:hover{border-color:#46514a}.btn:disabled{opacity:.45;cursor:default}
 .btn.go{background:var(--ac);color:#111;border-color:var(--ac);font-weight:600}
-.btn.sm{min-height:36px;padding:0 10px;font-size:13px}.btn.dg{color:var(--er)}
+.btn.sm{min-height:36px;padding:0 10px;font-size:13px}.btn.dg{color:var(--er)}.btn.wide{width:100%}
+.ib{min-width:40px;min-height:40px;border-radius:10px;border:1px solid var(--ln);background:var(--p2);font-size:18px;display:inline-grid;place-items:center}.ib:disabled{opacity:.4}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .steps li{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mu)}
 .steps li i{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ln);flex:none;display:grid;place-items:center;font-style:normal;font-size:12px}
@@ -48,25 +56,27 @@ textarea{width:100%;min-height:96px;resize:vertical;background:var(--p);border:1
 @keyframes sp{to{transform:rotate(360deg)}}
 .note{font-size:13px;color:var(--mu);margin:0}.note.er{color:var(--er)}
 .set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.set label,.fld{display:grid;gap:4px;font-size:12px;color:var(--mu)}
-.set input,.set select,.fld input,.fld select{min-height:40px;background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:0 10px;font-size:16px;width:100%}
-.set input[type=range],.fld input[type=range]{padding:0;border:0;background:none;accent-color:var(--ac)}
-.set input[type=color],.fld input[type=color]{padding:2px;height:40px}
+.set label{display:grid;gap:4px;font-size:12px;color:var(--mu)}
+.set input,.set select{min-height:40px;background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:0 10px;font-size:16px;width:100%}
+.set input[type=range]{padding:0;border:0;background:none;accent-color:var(--ac)}
+.set input[type=color]{padding:2px;height:40px}
 .set .full{grid-column:1/-1}
 .ck{display:flex!important;flex-direction:row;gap:8px;align-items:center;font-size:13px!important;color:var(--ink)!important}.ck input{width:20px!important;min-height:20px!important;accent-color:var(--ac)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--ln);background:var(--p);font-size:13px}
 .chip[aria-pressed=true]{border-color:var(--ac);color:var(--ac)}
-.tabs{display:flex;gap:4px;background:var(--p);border-radius:10px;padding:4px}
-.tabs button{flex:1;min-height:38px;border:0;border-radius:7px;background:none;color:var(--mu);font-weight:500}
-.tabs button[aria-selected=true]{background:var(--p2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--ac)}
-.pane{display:none;flex-direction:column;gap:12px}.pane.on{display:flex}
-.stage{width:100%;display:flex;justify-content:center;background:#060706;border-radius:12px;padding:10px;position:relative}
-#cv{display:block;height:min(62vh,720px);max-width:100%;aspect-ratio:9/16;background:#000;border-radius:6px;touch-action:none;cursor:default}
+.pane{display:none;flex-direction:column;gap:14px}.pane.on{display:flex}
+.card{border:1px solid var(--ln);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--p)}
+.card>h2{color:var(--ink)}
+.stage{position:relative;display:flex;justify-content:center;min-height:0;flex:1;width:100%}
+#cv{display:block;height:100%;max-height:100%;max-width:100%;aspect-ratio:9/16;background:#000;border-radius:6px;touch-action:none}
 .stage .ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mu);padding:24px;pointer-events:none;font-size:14px}
-.tc{font:600 18px/1 ui-monospace,Menlo,monospace;color:#ffb13b;font-variant-numeric:tabular-nums}
+.transport{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;width:100%;max-width:720px}
+.transport .hint{justify-self:end;text-align:end;font-size:12px;color:var(--mu)}
+.play{width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:#111;font-size:18px;display:grid;place-items:center}.play:disabled{opacity:.4}
+.tc{font:600 15px/1 ui-monospace,Menlo,monospace;color:#ffb13b;font-variant-numeric:tabular-nums}
 .bar{height:4px;background:var(--ln);border-radius:2px;width:100%;overflow:hidden}.bar>div{height:100%;width:0;background:var(--ac)}
-.pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .th{position:relative;aspect-ratio:9/14;border-radius:8px;overflow:hidden;background:var(--p2);border:2px solid transparent}
 .th>button.pick{all:unset;position:absolute;inset:0;cursor:pointer}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
@@ -82,147 +92,196 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .layers{display:grid;gap:6px}
 .layer{display:flex;gap:8px;align-items:center;min-height:40px;padding:0 10px;border:1px solid var(--ln);border-radius:8px;background:var(--p);text-align:start;width:100%}
 .layer i{font-style:normal;font:600 11px ui-monospace,monospace;color:var(--mu);flex:none}.layer span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.tlbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.tracks{display:grid;grid-template-columns:74px minmax(0,1fr);gap:6px 10px;align-items:center}
-.lab{font:600 11px ui-monospace,monospace;color:var(--mu);display:flex;gap:6px;align-items:center}.lab::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--c)}
-.trk{position:relative;height:46px;background:var(--p);border-radius:6px;overflow:hidden;touch-action:none}
-.trk.t1{height:32px}
+.tlbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.tracks{display:grid;grid-template-columns:64px minmax(0,1fr);gap:5px 8px;align-items:center}
+.lab{font:600 10px ui-monospace,monospace;color:var(--mu);display:flex;gap:6px;align-items:center}.lab::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--c)}
+.trk{position:relative;height:42px;background:var(--p);border-radius:6px;overflow:hidden;touch-action:none}
+.trk.t1{height:28px}
 .seg{position:absolute;top:2px;bottom:2px;border-radius:4px;background:var(--vd) center/cover;border:1px solid #0006;padding:0;overflow:hidden}
 .seg span{position:absolute;left:3px;top:2px;font:600 10px ui-monospace,monospace;background:#000a;border-radius:3px;padding:0 3px;pointer-events:none}
 .seg.sel,.blk.sel{outline:2px solid var(--ac);outline-offset:-2px}
-.blk{position:absolute;top:3px;bottom:3px;border-radius:4px;background:var(--tt);font-size:11px;font-weight:600;padding:3px 7px;white-space:nowrap;overflow:hidden;color:#fff;cursor:grab;touch-action:none}
+.blk{position:absolute;top:3px;bottom:3px;border-radius:4px;background:var(--tt);font-size:11px;font-weight:600;padding:2px 7px;white-space:nowrap;overflow:hidden;color:#fff;cursor:grab;touch-action:none}
 .blk.sub{background:var(--sb);color:#1a1200}
 .blk::after{content:"";position:absolute;right:0;top:0;bottom:0;width:8px;background:#0003;cursor:ew-resize}
 #wf{position:absolute;inset:0;width:100%;height:100%}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--er);left:0;pointer-events:none;z-index:2}
-.segbar{margin-top:10px;display:none;gap:8px;align-items:center;flex-wrap:wrap}.segbar.on{display:flex}
-.res{display:none;width:100%;gap:10px;flex-direction:column;align-items:center;background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:12px}
-.res.on{display:flex}.res video{max-height:50vh;max-width:100%;border-radius:6px}
+.segbar{display:none;gap:8px;align-items:center;flex-wrap:wrap}.segbar.on{display:flex}.segbar.on~.segEmpty{display:none}
+.modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:20;padding:16px}.modal.on{display:grid}
+.res{width:min(560px,100%);display:flex;gap:10px;flex-direction:column;align-items:center;background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:14px}
+.res video{max-height:62vh;max-width:100%;border-radius:6px}
+.xp{position:absolute;left:12px;right:12px;bottom:10px}
 details{border:1px solid var(--ln);border-radius:10px;padding:8px 12px}summary{cursor:pointer;font-size:13px;color:var(--mu);min-height:28px}
 a{color:var(--ac)}
-@media(max-width:1100px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"vw pl" "ag ag" "tl tl"}}
-@media(max-width:720px){.app{grid-template-columns:minmax(0,1fr);grid-template-areas:"vw" "pl" "ag" "tl"}#cv{height:min(56vh,560px)}.tracks{grid-template-columns:54px minmax(0,1fr)}.top .note{display:none}}
+@media(max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,auto) auto minmax(0,1fr) 64px;grid-template-areas:"hd" "view" "tl" "panel" "rail"}
+  .app.closed{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) auto 0 64px}
+  .view{padding:8px}#cv{height:min(38dvh,520px)}.app.closed #cv{height:min(60dvh,720px)}
+  .stage{flex:none}
+  .rail{flex-direction:row;border-right:0;border-top:1px solid var(--ln);padding:4px;overflow-x:auto;gap:0}
+  .rail button{min-width:0;flex:1;min-height:54px;font-size:10px;padding:6px 0}.rail button svg{width:20px;height:20px}
+  .trk{height:34px}.trk.t1{height:22px}.tl{padding:6px 10px 8px}
+  .panel{border-right:0;border-top:1px solid var(--ln);padding:12px 14px 18px}
+  .transport .hint{display:none}.tracks{grid-template-columns:44px minmax(0,1fr)}.lab{font-size:9px}
+  .hd .lg{display:none}
+}
 @media(prefers-reduced-motion:reduce){.steps li.run i{animation:none}}
 </style>
 </head>
 <body>
-<div class="top"><span class="dot"></span><b>BeatCut</b><span class="note">ตัดคลิปลงจังหวะ ใส่ซับ แก้ข้อความ</span><span class="proj" id="projName">ยังไม่มีโปรเจกต์</span></div>
-<main class="app">
-  <section class="vw">
-    <div class="stage"><canvas id="cv" width="540" height="960"></canvas><div class="ov" id="ov">เพิ่มคลิปหรือรูปในแท็บ “คลิป” แล้วกด “ตัดให้เลย”</div></div>
-    <div class="row" style="width:100%;justify-content:space-between">
-      <span class="tc" id="tc">00:00:00:00</span>
-      <div class="row">
-        <button class="btn sm" id="bUndo" title="ย้อนกลับ (Ctrl+Z)" disabled>↶</button><button class="btn sm" id="bRedo" title="ทำซ้ำ" disabled>↷</button>
-        <button class="btn" id="bPlay" disabled>▶ เล่น</button>
-        <button class="btn go" id="bExport" disabled>เรนเดอร์ & บันทึก</button>
-      </div>
+<main class="app" id="app">
+  <header class="hd">
+    <span class="dot"></span><b class="lg">BeatCut</b><span class="proj" id="projName">ยังไม่มีโปรเจกต์</span>
+    <button class="ib" id="bUndo" title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ" disabled>↶</button><button class="ib" id="bRedo" title="ทำซ้ำ" aria-label="ทำซ้ำ" disabled>↷</button>
+    <button class="btn go" id="bExport" disabled>ส่งออก</button>
+  </header>
+
+  <nav class="rail tabs" role="tablist" aria-label="เครื่องมือ">
+    <button role="tab" data-tab="ai" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>อัตโนมัติ</button>
+    <button role="tab" data-tab="media" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>สื่อ</button>
+    <button role="tab" data-tab="audio" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>เสียง</button>
+    <button role="tab" data-tab="edit" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>ตัดต่อ</button>
+    <button role="tab" data-tab="text" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>ข้อความ</button>
+    <button role="tab" data-tab="subs" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg>ซับ</button>
+    <button role="tab" data-tab="color" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>สี</button>
+    <button role="tab" data-tab="format" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9v6M21 9v6"/></svg>รูปแบบ</button>
+  </nav>
+
+  <section class="panel" id="panel">
+    <div class="pane on" id="p-ai">
+      <h3>สั่งงานอัตโนมัติ</h3>
+      <textarea id="prompt" placeholder="เช่น: ตัดคลิปแนวตั้ง ธีมกรุงเทพตอนค่ำ ยาว 16 วิ ตัดลงจังหวะเพลง โทนสีเดียวกัน ใส่ชื่อเรื่อง “AFTER DARK”">ตัดคลิปแนวตั้งจากฟุตที่ใส่ไว้ ธีมกรุงเทพตอนค่ำ ยาว 16 วิ ตัดลงจังหวะเพลงทุก 2 บีท ปรับสีให้เป็นโทนเดียว ใส่ชื่อเรื่อง “AFTER DARK” คำรอง “BANGKOK”</textarea>
+      <button class="btn go wide" id="bAuto" disabled>ตัดให้เลย</button>
+      <p class="note" id="aiNote">ใส่คลิปในแท็บ “สื่อ” หรือใส่ Pexels key ให้ระบบหาฟุตให้</p>
+      <ul class="steps" id="steps"></ul>
+      <a class="btn sm" id="pexels" href="https://www.pexels.com/search/videos/bangkok%20night/?orientation=portrait" target="_blank" rel="noopener">เปิดหน้าค้นฟุตฟรีใน Pexels ↗</a>
     </div>
-    <p class="note" id="hint" style="align-self:flex-start">แตะข้อความบนจอเพื่อเลือก ลากเพื่อย้าย ใช้สองนิ้วถ่างเพื่อย่อขยาย</p>
-    <div class="bar" id="xbar" hidden><div></div></div>
-    <p class="note" id="xnote"></p>
-    <div class="res" id="res"><video id="resV" controls playsinline></video><div class="row"><button class="btn go" id="bSave">บันทึกไฟล์ลงเครื่อง</button><span class="note" id="resInfo"></span></div></div>
-  </section>
 
-  <section class="ag">
-    <h2>สั่งงาน</h2>
-    <textarea id="prompt" placeholder="เช่น: ตัดคลิปแนวตั้ง ธีมกรุงเทพตอนค่ำ ยาว 16 วิ ตัดลงจังหวะเพลง โทนสีเดียวกัน ใส่ชื่อเรื่อง “AFTER DARK”">ตัดคลิปแนวตั้งจากฟุตที่ใส่ไว้ ธีมกรุงเทพตอนค่ำ ยาว 16 วิ ตัดลงจังหวะเพลงทุก 2 บีท ปรับสีให้เป็นโทนเดียว ใส่ชื่อเรื่อง “AFTER DARK” คำรอง “BANGKOK”</textarea>
-    <div class="row"><button class="btn go" id="bAuto" disabled>ตัดให้เลย</button><a class="btn" id="pexels" href="https://www.pexels.com/search/videos/bangkok%20night/?orientation=portrait" target="_blank" rel="noopener">หาฟุตฟรีที่ Pexels ↗</a></div>
-    <p class="note" id="aiNote">ใส่คลิป หรือใส่ Pexels key ในแท็บคลิปให้ระบบหาฟุตให้</p>
-    <ul class="steps" id="steps"></ul>
-    <details open><summary>ตั้งค่าการตัด</summary>
-    <div class="set" style="margin-top:8px">
-      <label>ความยาว (วิ)<input id="oDur" type="number" min="4" max="120" step="1" value="16"></label>
-      <label>ตัดทุก<select id="oEvery"><option value="1">1 บีท</option><option value="2" selected>2 บีท</option><option value="4">4 บีท (1 ห้อง)</option><option value="dyn">ไดนามิก (ช้า→เร็ว)</option></select></label>
-      <label>สัดส่วน<select id="oAsp"><option value="9:16" selected>9:16 แนวตั้ง</option><option value="1:1">1:1 จัตุรัส</option><option value="16:9">16:9 แนวนอน</option></select></label>
-      <label>ความละเอียด<select id="oRes"><option value="720">720p (เร็ว)</option><option value="1080" selected>1080p</option><option value="2160">4K (เครื่องแรงเท่านั้น)</option></select></label>
-      <label>ชื่อเรื่อง<input id="oTitle" value="AFTER DARK" maxlength="40"></label>
-      <label>คำรอง<input id="oSub" value="BANGKOK" maxlength="40"></label>
-      <label class="full">โทนสี<div class="chips" id="grades"></div></label>
-      <label>BPM<input id="oBpm" type="number" min="50" max="220" step="0.1"></label>
-      <label>เริ่มเพลงที่ (วิ)<input id="oStart" type="number" min="0" step="0.5" value="0"></label>
-      <label class="full ck"><input id="oPunch" type="checkbox" checked> ซูมเด้งเล็กน้อยตอนตัด</label>
-      <label class="full ck"><input id="oTalk" type="checkbox" checked> ช็อตที่มีคนพูด ให้ยาวพอจนพูดจบ (ปัดให้ลงบีท)</label>
-    </div></details>
-  </section>
-
-  <section class="pl">
-    <div class="tabs" role="tablist"><button role="tab" data-tab="media" aria-selected="true">คลิป & เพลง</button><button role="tab" data-tab="text" aria-selected="false">ข้อความ</button><button role="tab" data-tab="subs" aria-selected="false">ซับ</button></div>
-
-    <div class="pane on" id="p-media">
-      <h2>Media Pool <span class="pill" id="nClips">0 คลิป</span><button class="btn sm" id="bCull" style="margin-inline-start:auto" disabled>คัดคลิปอัตโนมัติ</button></h2>
+    <div class="pane" id="p-media">
+      <h3>สื่อ <span class="pill" id="nClips">0 คลิป</span></h3>
       <div class="pool" id="pool"><label class="add" for="fClips">+ เพิ่มคลิป<br>หรือรูป<input id="fClips" type="file" accept="video/*,image/*" multiple></label></div>
-      <p class="note">แตะภาพเพื่อเอาออก/ใส่กลับ · ปุ่ม ♪ เปิดเสียงจากคลิปนั้น</p>
-      <details id="pxBox"><summary>ดึงคลิปฟรีจาก Pexels อัตโนมัติ</summary>
-        <div class="set" style="margin-top:8px">
-          <label class="full">Pexels API key (ขอฟรีที่ pexels.com/api เก็บไว้ในเครื่องนี้เท่านั้น)<input id="pxKey" type="password" autocomplete="off"></label>
+      <p class="note">แตะภาพเพื่อเอาออก/ใส่กลับ · ปุ่ม ♪ ใช้เสียงจากคลิปนั้น</p>
+      <button class="btn" id="bCull" disabled>คัดคลิปอัตโนมัติ</button>
+      <div class="card" id="pxBox"><h2>ดึงคลิปฟรีจาก Pexels</h2>
+        <div class="set">
+          <label class="full">Pexels API key (ขอฟรีที่ pexels.com/api เก็บในเครื่องนี้เท่านั้น)<input id="pxKey" type="password" autocomplete="off"></label>
           <label class="full">คำค้น (อังกฤษได้ผลดีสุด)<input id="pxQ" value="bangkok night"></label>
           <label>จำนวน<select id="pxN"><option>6</option><option selected>12</option><option>20</option></select></label>
-          <label>&nbsp;<button class="btn" id="bPx" type="button">ค้นแล้วเพิ่มเลย</button></label>
+          <label>&nbsp;<button class="btn" id="bPx" type="button">ค้นแล้วเพิ่ม</button></label>
         </div>
-        <p class="note" id="pxNote">ถ้าใส่ key ไว้แล้วกด “ตัดให้เลย” ตอนยังไม่มีคลิป ระบบจะหาคลิปให้เองจากคำสั่ง · <a href="https://www.pexels.com" target="_blank" rel="noopener">Videos by Pexels</a></p>
-      </details>
-      <h2>เพลง</h2>
-      <div class="row"><label class="btn" for="fMusic">เลือกเพลง<input id="fMusic" type="file" accept="audio/*,.mp3,.m4a,.wav"></label><span class="note" id="musicInfo">กำลังเตรียมเพลงตัวอย่าง 120 BPM…</span></div>
-      <div class="set">
-        <label>เสียงเพลง <input id="vMusic" type="range" min="0" max="100" value="100"></label>
-        <label>เสียงคลิป <input id="vClip" type="range" min="0" max="150" value="100"></label>
-        <label class="full ck"><input id="oDuck" type="checkbox" checked> ลดเสียงเพลงอัตโนมัติตอนคลิปมีเสียงพูด</label>
+        <p class="note" id="pxNote">ใส่ key แล้วกด “ตัดให้เลย” ตอนยังไม่มีคลิป ระบบจะหาให้เองจากคำสั่ง · <a href="https://www.pexels.com" target="_blank" rel="noopener">Videos by Pexels</a></p>
       </div>
-      <p class="note">ไฟล์ทั้งหมดอยู่ในเครื่องคุณ ไม่ถูกอัปโหลด ยกเว้นตอนกดถอดเสียงด้วย ElevenLabs</p>
+    </div>
+
+    <div class="pane" id="p-audio">
+      <h3>เสียง</h3>
+      <div class="card"><h2>เพลง</h2>
+        <div class="row"><label class="btn" for="fMusic">เลือกเพลง<input id="fMusic" type="file" accept="audio/*,.mp3,.m4a,.wav"></label><span class="note" id="musicInfo">กำลังเตรียมเพลงตัวอย่าง 120 BPM…</span></div>
+        <div class="set"><label>BPM<input id="oBpm" type="number" min="50" max="220" step="0.1"></label><label>เริ่มเพลงที่ (วิ)<input id="oStart" type="number" min="0" step="0.5" value="0"></label></div>
+      </div>
+      <div class="card"><h2>ระดับเสียง</h2>
+        <div class="set">
+          <label>เพลง <input id="vMusic" type="range" min="0" max="100" value="100"></label>
+          <label>เสียงคลิป <input id="vClip" type="range" min="0" max="150" value="100"></label>
+          <label class="full ck"><input id="oDuck" type="checkbox" checked> ลดเสียงเพลงอัตโนมัติตอนมีคนพูด</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" id="p-edit">
+      <h3>ตัดต่อ</h3>
+      <div class="card"><h2>ช็อตที่เลือก</h2>
+        <div class="segbar" id="segbar">
+          <span class="note" id="segInfo" style="flex-basis:100%"></span>
+          <button class="btn sm" data-a="prev">‹ เปลี่ยนคลิป</button><button class="btn sm" data-a="next">เปลี่ยนคลิป ›</button>
+          <button class="btn sm" data-a="in-">จุดเริ่ม −0.5 วิ</button><button class="btn sm" data-a="in+">จุดเริ่ม +0.5 วิ</button>
+        </div>
+        <p class="note segEmpty">แตะช็อตบนไทม์ไลน์เพื่อเปลี่ยนคลิปหรือเลื่อนจุดเริ่ม</p>
+      </div>
+      <div class="card"><h2>จังหวะการตัด</h2>
+        <div class="set">
+          <label>ความยาว (วิ)<input id="oDur" type="number" min="4" max="120" step="1" value="16"></label>
+          <label>ตัดทุก<select id="oEvery"><option value="1">1 บีท</option><option value="2" selected>2 บีท</option><option value="4">4 บีท (1 ห้อง)</option><option value="dyn">ไดนามิก (ช้า→เร็ว)</option></select></label>
+          <label class="full ck"><input id="oPunch" type="checkbox" checked> ซูมเด้งเล็กน้อยตอนตัด</label>
+          <label class="full ck"><input id="oTalk" type="checkbox" checked> ช็อตที่มีคนพูด ให้ยาวจนพูดจบ (ปัดลงบีท)</label>
+          <label class="full ck"><input id="oSnap" type="checkbox" checked> ดูดข้อความเข้าบีทตอนลากบนไทม์ไลน์</label>
+        </div>
+      </div>
     </div>
 
     <div class="pane" id="p-text">
-      <div class="row"><button class="btn go" id="bAddText" disabled>+ เพิ่มข้อความ</button><span class="note">วางที่ตำแหน่งหัวเล่นปัจจุบัน</span></div>
+      <h3>ข้อความ</h3>
+      <button class="btn go" id="bAddText" disabled>+ เพิ่มข้อความ</button>
+      <div class="card"><h2>ชื่อเรื่องตอนเปิด</h2>
+        <div class="set"><label>ชื่อเรื่อง<input id="oTitle" value="AFTER DARK" maxlength="40"></label><label>คำรอง<input id="oSub" value="BANGKOK" maxlength="40"></label></div>
+      </div>
       <div id="insp"></div>
       <h2>เลเยอร์ทั้งหมด</h2>
       <div class="layers" id="layers"><p class="note">ยังไม่มีข้อความ</p></div>
     </div>
 
     <div class="pane" id="p-subs">
-      <details open><summary>1. ถอดเสียงอัตโนมัติ</summary>
-        <div class="set" style="margin-top:8px">
+      <h3>ซับ</h3>
+      <div class="card"><h2>1. ถอดเสียงอัตโนมัติ</h2>
+        <div class="set">
           <label class="full">ตัวถอดเสียง<select id="asrEng"><option value="whisper" selected>Whisper ฟรี รันในเครื่อง (ไม่ต้องใช้ key)</option><option value="el">ElevenLabs (แม่นที่สุด ต้องมี API key)</option></select></label>
           <label class="full" id="wmBox">โมเดล Whisper<select id="asrModel"><option value="onnx-community/whisper-base">base · เร็ว โหลดครั้งแรก ~80 MB</option><option value="onnx-community/whisper-small" selected>small · ไทยแม่นกว่า โหลดครั้งแรก ~250 MB</option></select></label>
-          <label class="full" id="elBox" hidden>ElevenLabs API key (เก็บไว้ในเครื่องนี้เท่านั้น)<input id="elKey" type="password" autocomplete="off" placeholder="sk_…"></label>
+          <label class="full" id="elBox" hidden>ElevenLabs API key (เก็บในเครื่องนี้เท่านั้น)<input id="elKey" type="password" autocomplete="off" placeholder="sk_…"></label>
           <label>ภาษา<select id="elLang"><option value="th">ไทย</option><option value="en">อังกฤษ</option><option value="">ตรวจเอง</option></select></label>
-          <label>&nbsp;<button class="btn" id="bTrans" type="button" disabled>ถอดเสียงคลิปที่มีเสียง</button></label>
+          <label>&nbsp;<button class="btn" id="bTrans" type="button" disabled>ถอดเสียง</button></label>
         </div>
         <div class="bar" id="asrBar" hidden><div></div></div>
-        <p class="note" id="transNote">Whisper ใช้ได้เมื่อเปิดจาก GitHub Pages ครั้งแรกจะโหลดโมเดลนาน จากนั้นเบราว์เซอร์จำไว้ ไฟล์เสียงไม่ถูกส่งออกจากเครื่อง</p>
-      </details>
-      <details open><summary>2. หรือวางบทพูด ให้ระบบจัดเวลาตามเสียงพูด</summary>
-        <textarea id="script" placeholder="วางข้อความที่พูดในคลิป แล้วกดจัดซับ ระบบจะแบ่งเป็นท่อนสั้นๆ และวางตรงช่วงที่มีเสียงพูด" style="margin-top:8px"></textarea>
+        <p class="note" id="transNote">Whisper ใช้ได้เมื่อเปิดจาก GitHub Pages ครั้งแรกโหลดโมเดลนาน จากนั้นเบราว์เซอร์จำไว้ เสียงไม่ถูกส่งออกจากเครื่อง</p>
+      </div>
+      <details><summary>2. หรือวางบทพูด / นำเข้า SRT</summary>
+        <textarea id="script" placeholder="วางข้อความที่พูดในคลิป แล้วกดจัดซับ" style="margin-top:8px"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn" id="bAlign" disabled>จัดซับตามเสียงพูด</button><label class="btn" for="fSrt">นำเข้า SRT<input id="fSrt" type="file" accept=".srt,text/plain"></label></div>
       </details>
-      <div class="set">
-        <label class="full">รูปแบบซับ<select id="subMode"><option value="key" selected>เฉพาะคำสั้นๆ และข้อความสำคัญ</option><option value="full">ซับเต็มทุกคำ</option></select></label>
-        <label>คำต่อท่อน<select id="subWords"><option value="2">1–2 คำ (เร็ว)</option><option value="3" selected>2–3 คำ (แบบ TikTok)</option><option value="6">ประโยคสั้น</option></select></label>
-        <label>ตำแหน่ง<select id="subPos"><option value="0.78" selected>ล่าง</option><option value="0.62">ค่อนล่าง</option><option value="0.5">กลาง</option><option value="0.2">บน</option></select></label>
-        <label class="full">สไตล์ซับ (ฟอนต์อนุพันธ์)<div class="chips" id="subStyles"></div></label>
-        <label>สีเน้นข้อความสำคัญ<input id="subAcc" type="color" value="#ffe14a"></label>
+      <div class="card"><h2>รูปแบบซับ</h2>
+        <div class="set">
+          <label class="full">แสดง<select id="subMode"><option value="key" selected>เฉพาะคำสั้นๆ และข้อความสำคัญ</option><option value="full">ซับเต็มทุกคำ</option></select></label>
+          <label>คำต่อท่อน<select id="subWords"><option value="2">1–2 คำ</option><option value="3" selected>2–3 คำ</option><option value="6">ประโยคสั้น</option></select></label>
+          <label>ตำแหน่ง<select id="subPos"><option value="0.78" selected>ล่าง</option><option value="0.62">ค่อนล่าง</option><option value="0.5">กลาง</option><option value="0.2">บน</option></select></label>
+          <label class="full">สไตล์ (ฟอนต์อนุพันธ์)<div class="chips" id="subStyles"></div></label>
+          <label>สีเน้นข้อความสำคัญ<input id="subAcc" type="color" value="#ffe14a"></label>
+        </div>
       </div>
       <div class="row"><button class="btn" id="bPolish" disabled>ให้ Claude แก้คำผิด</button><button class="btn" id="bSrtOut" disabled>ส่งออก SRT</button><button class="btn dg" id="bClearSub" disabled>ลบซับทั้งหมด</button></div>
       <p class="note" id="subNote"></p>
     </div>
+
+    <div class="pane" id="p-color">
+      <h3>สี</h3>
+      <div class="chips" id="grades"></div>
+      <p class="note">ใช้โทนเดียวกันทุกช็อต ดูผลบนจอได้ทันที</p>
+    </div>
+
+    <div class="pane" id="p-format">
+      <h3>รูปแบบวิดีโอ</h3>
+      <div class="set">
+        <label class="full">สัดส่วน<select id="oAsp"><option value="9:16" selected>9:16 แนวตั้ง (TikTok, Reels)</option><option value="1:1">1:1 จัตุรัส</option><option value="16:9">16:9 แนวนอน (YouTube)</option></select></label>
+        <label class="full">ความละเอียดตอนส่งออก<select id="oRes"><option value="720">720p (เร็ว)</option><option value="1080" selected>1080p</option><option value="2160">4K (เครื่องแรงเท่านั้น)</option></select></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="view">
+    <div class="stage"><canvas id="cv" width="540" height="960"></canvas><div class="ov" id="ov">เพิ่มคลิปในแท็บ “สื่อ” แล้วกด “ตัดให้เลย”</div>
+      <div class="xp"><div class="bar" id="xbar" hidden><div></div></div></div></div>
+    <div class="transport"><span class="tc" id="tc">00:00:00:00</span><button class="play" id="bPlay" aria-label="เล่น" disabled>▶</button><span class="hint" id="hint">แตะข้อความบนจอเพื่อลากย้าย · สองนิ้วย่อขยาย</span></div>
+    <p class="note" id="xnote"></p>
   </section>
 
   <section class="tl">
-    <div class="tlbar"><span class="note" id="tlInfo">ไทม์ไลน์</span><label class="ck note" style="margin-inline-start:auto"><input id="oSnap" type="checkbox" checked> ดูดเข้าบีท</label></div>
+    <div class="tlbar"><span class="note" id="tlInfo">ไทม์ไลน์</span></div>
     <div class="tracks" id="tracks">
-      <span class="lab" style="--c:var(--sb)">V3 SUB</span><div class="trk t1" id="trS"></div>
-      <span class="lab" style="--c:var(--tt)">V2 TEXT</span><div class="trk t1" id="trT"></div>
-      <span class="lab" style="--c:var(--vd)">V1 VIDEO</span><div class="trk" id="trV"></div>
-      <span class="lab" style="--c:var(--mz)">A1 MUSIC</span><div class="trk" id="trA"><canvas id="wf"></canvas></div>
-    </div>
-    <div class="segbar" id="segbar">
-      <span class="note" id="segInfo"></span>
-      <button class="btn sm" data-a="prev">‹ เปลี่ยนคลิป</button><button class="btn sm" data-a="next">เปลี่ยนคลิป ›</button>
-      <button class="btn sm" data-a="in-">จุดเริ่ม −0.5 วิ</button><button class="btn sm" data-a="in+">จุดเริ่ม +0.5 วิ</button>
+      <span class="lab" style="--c:var(--sb)">SUB</span><div class="trk t1" id="trS"></div>
+      <span class="lab" style="--c:var(--tt)">TEXT</span><div class="trk t1" id="trT"></div>
+      <span class="lab" style="--c:var(--vd)">VIDEO</span><div class="trk" id="trV"></div>
+      <span class="lab" style="--c:var(--mz)">MUSIC</span><div class="trk" id="trA"><canvas id="wf"></canvas></div>
     </div>
   </section>
 </main>
-
+<div class="modal" id="res" role="dialog" aria-label="ผลการส่งออก"><div class="res"><video id="resV" controls playsinline></video><div class="row"><button class="btn go" id="bSave">บันทึกไฟล์ลงเครื่อง</button><button class="btn" id="bCloseRes">ปิด</button></div><span class="note" id="resInfo"></span></div></div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -256,8 +315,8 @@ $('subPos').onchange=()=>{snap();S.texts.filter(x=>x.kind==='sub').forEach(x=>x.
 SET.forEach(id=>$(id).addEventListener('change',()=>{save();if(['oDur','oEvery','oAsp','oTalk'].includes(id)&&S.segs.length)build(S.order);else if(id==='oTitle'||id==='oSub'){syncTitles();afterText()}else redraw()}));
 $('oBpm').addEventListener('change',()=>{const v=+$('oBpm').value;if(v>=50&&v<=220){S.bpm=v;setMusicInfo();if(S.segs.length)build(S.order)}});
 $('oStart').addEventListener('change',()=>{if(S.segs.length)build(S.order)});
-document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)};
-function tab(n){document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+n))}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;if(b.getAttribute('aria-selected')==='true'&&!$('app').classList.contains('closed')){$('app').classList.add('closed');b.setAttribute('aria-selected','false');setTimeout(()=>{drawWave()},50);return}tab(b.dataset.tab)};
+function tab(n){$('app').classList.remove('closed');$('panel').scrollTop=0;setTimeout(()=>{if(S.segs.length)drawWave()},50);document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+n))}
 
 /* ---------- steps ---------- */
 const STEPS=[['load','ดูฟุตทั้งหมด'],['pick','คัดและเลือกช็อต'],['beat','ตัดตรงบีท'],['audio','เสียงจากคลิป'],['grade','เกรดสีโทนเดียว'],['title','ใส่ชื่อเรื่องและซับ'],['render','เรนเดอร์']];
@@ -475,7 +534,7 @@ function syncTitles(){
 }
 function afterText(){drawTimeline();drawLayers();drawInsp();redraw();updBtns()}
 function delText(id){snap();S.texts=S.texts.filter(x=>x.id!==id);if(S.tsel===id)S.tsel=null;afterText()}
-$('bAddText').onclick=()=>{snap();const P=60/S.bpm,s=snapT(S.t),L=mkText({start:s,end:Math.min(S.total,s+4*P),y:.3,text:'พิมพ์ข้อความ',box:true,bg:'#c6f432',color:'#111111',font:'Anuphan',size:.07,anim:'pop'});S.texts.push(L);S.tsel=L.id;tab('text');afterText();setTimeout(()=>{const a=$('iText');if(a){a.focus();a.select()}},50)};
+$('bAddText').onclick=()=>{snap();const P=60/S.bpm,s=Math.min(S.t,snapT(S.t)),L=mkText({start:s,end:Math.min(S.total,s+4*P),y:.3,text:'พิมพ์ข้อความ',box:true,bg:'#c6f432',color:'#111111',font:'Anuphan',size:.07,anim:'pop'});S.texts.push(L);S.tsel=L.id;tab('text');afterText();seekTime(Math.min(L.end-.05,L.start+.35));setTimeout(()=>{const a=$('iText');if(a){a.focus();a.select()}},50)};
 function drawLayers(){const L=[...S.texts].sort((a,b)=>a.start-b.start);$('layers').innerHTML=L.length?L.map(x=>`<button class="layer" data-id="${x.id}" style="${x.id===S.tsel?'border-color:var(--ac)':''}"><i>${x.kind==='sub'?'SUB':'TXT'} ${fmt(x.start)}</i><span>${esc(x.text)}</span></button>`).join(''):'<p class="note">ยังไม่มีข้อความ</p>'}
 $('layers').onclick=e=>{const b=e.target.closest('[data-id]');if(b)selText(b.dataset.id,true)};
 function selText(id,seekTo){S.tsel=id;const L=S.texts.find(x=>x.id===id);if(L&&seekTo&&!(S.t>=L.start&&S.t<L.end))seekTime(L.start+Math.min(.35,(L.end-L.start)/2));afterText()}
@@ -602,7 +661,7 @@ function drawWave(){
   if(!c._ph){const ph=document.createElement('div');ph.className='ph';$('trA').appendChild(ph);c._ph=1}
 }
 const ro=new ResizeObserver(()=>{if(S.segs.length)drawWave()});ro.observe($('trA'));
-$('trV').addEventListener('click',e=>{const b=e.target.closest('.seg');if(!b)return;if(S.playing)stop();S.sel=+b.dataset.i;drawTimeline();segInfo();const r=$('trV').getBoundingClientRect();seekTime((e.clientX-r.left)/r.width*S.total)});
+$('trV').addEventListener('click',e=>{const b=e.target.closest('.seg');if(!b)return;if(S.playing)stop();S.sel=+b.dataset.i;drawTimeline();segInfo();tab('edit');const r=$('trV').getBoundingClientRect();seekTime((e.clientX-r.left)/r.width*S.total)});
 $('trA').addEventListener('pointerdown',e=>{if(!S.segs.length)return;if(S.playing)stop();const r=$('trA').getBoundingClientRect();seekTime((e.clientX-r.left)/r.width*S.total)});
 let tdrag=null;
 ['trT','trS'].forEach(id=>{const tr=$(id);
@@ -730,7 +789,7 @@ async function subsFromWords(){const tk=tokensFromWords();if(tk.some(w=>!w.sp))a
 async function play(rec){
   if(S.playing){stop();return}const a=ensureAC();
   try{await Promise.all(Object.entries(FONTS).map(([f,w])=>document.fonts.load(`${w} 40px "${f}"`)))}catch(e){}
-  const from=rec||S.t>=S.total-.1?0:S.t;await resetPlayers(from);S.playing=true;recording=!!rec;curSeg=-1;$('bPlay').textContent='■ หยุด';$('bAuto').disabled=true;$('bExport').disabled=true;
+  const from=rec||S.t>=S.total-.1?0:S.t;await resetPlayers(from);S.playing=true;recording=!!rec;curSeg=-1;$('bPlay').textContent='❚❚';$('bAuto').disabled=true;$('bExport').disabled=true;
   const master=a.createGain();master.connect(a.destination);let dest=null;if(rec){dest=a.createMediaStreamDestination();master.connect(dest)}
   const at=a.currentTime+.15,base=at-from,mv=+$('vMusic').value/100,cvv=+$('vClip').value/100;srcNodes=[];
   if(S.music&&mv>0){const src=a.createBufferSource(),g=a.createGain();src.buffer=S.music;src.connect(g).connect(master);g.gain.setValueAtTime(mv,at);
@@ -751,7 +810,7 @@ async function play(rec){
 function killAudio(){srcNodes.forEach(s=>{try{s.stop()}catch(e){}});srcNodes=[]}
 function stop(){if(!S.playing)return;S.playing=false;cancelAnimationFrame(raf);killAudio();S.players.forEach(v=>v&&v.tagName==='VIDEO'&&v.pause());
   if(recorder&&recorder.state!=='inactive'){recorder._cancel=true;recorder.stop()}endUI()}
-function endUI(){$('bPlay').textContent='▶ เล่น';$('bAuto').disabled=!S.clips.length;$('bExport').disabled=!S.segs.length;$('xbar').hidden=true;
+function endUI(){$('bPlay').textContent='▶';$('bAuto').disabled=!S.clips.length;$('bExport').disabled=!S.segs.length;$('xbar').hidden=true;
   if(recording&&recorder&&recorder._cancel){const [w,h]=dims(false);cv.width=w;cv.height=h;$('xnote').textContent='ยกเลิกการเรนเดอร์';step('render','','เรนเดอร์');recording=false;redraw()}}
 function finish(){S.playing=false;cancelAnimationFrame(raf);S.players.forEach(v=>v&&v.tagName==='VIDEO'&&v.pause());const was=recording;if(recorder&&recorder.state!=='inactive'&&was)setTimeout(()=>recorder.stop(),150);S.t=0;endUI();if(!was)seekTime(0)}
 function pickMime(){if(!window.MediaRecorder)return null;return ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.640028,opus','video/mp4;codecs=avc1.42E01E,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||''}
@@ -768,6 +827,7 @@ function startRecorder(dest){
   recorder.start(500);
 }
 $('bPlay').onclick=()=>play(false);
+$('bCloseRes').onclick=()=>{$('res').classList.remove('on');$('resV').pause()};
 $('bExport').onclick=async()=>{
   if(!window.MediaRecorder||!cv.captureStream){$('xnote').textContent='เบราว์เซอร์นี้เรนเดอร์ไม่ได้ ลองใช้ Chrome หรือ Safari รุ่นใหม่';$('xnote').className='note er';return}
   ensureAC();stop();$('res').classList.remove('on');const [w,h]=dims(true);cv.width=w;cv.height=h;$('xbar').hidden=false;$('xnote').className='note';
