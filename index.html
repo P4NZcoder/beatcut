@@ -12,6 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@700;800&family=Mitr:wght@600&family=Prompt:wght@700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Anuphan";src:url(fonts/Anuphan-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"Anuphan";src:url(fonts/Anuphan-SemiBold.ttf) format("truetype");font-weight:600;font-display:swap}
 /* VOICE: a compact night-time edit suite, calm and precise, nothing decorative.
    IDEA: an NLE: media pool, viewer you can grab text in, sub / text / video / music tracks with beat ticks.
    PICTURE: the live viewer canvas playing the cut, with draggable text and the beat-ruled timeline under it.
@@ -191,9 +193,11 @@ a{color:var(--ac)}
         <div class="row" style="margin-top:8px"><button class="btn" id="bAlign" disabled>จัดซับตามเสียงพูด</button><label class="btn" for="fSrt">นำเข้า SRT<input id="fSrt" type="file" accept=".srt,text/plain"></label></div>
       </details>
       <div class="set">
+        <label class="full">รูปแบบซับ<select id="subMode"><option value="key" selected>เฉพาะคำสั้นๆ และข้อความสำคัญ</option><option value="full">ซับเต็มทุกคำ</option></select></label>
         <label>คำต่อท่อน<select id="subWords"><option value="2">1–2 คำ (เร็ว)</option><option value="3" selected>2–3 คำ (แบบ TikTok)</option><option value="6">ประโยคสั้น</option></select></label>
         <label>ตำแหน่ง<select id="subPos"><option value="0.78" selected>ล่าง</option><option value="0.62">ค่อนล่าง</option><option value="0.5">กลาง</option><option value="0.2">บน</option></select></label>
-        <label class="full">สไตล์ซับ<div class="chips" id="subStyles"></div></label>
+        <label class="full">สไตล์ซับ (ฟอนต์อนุพันธ์)<div class="chips" id="subStyles"></div></label>
+        <label>สีเน้นข้อความสำคัญ<input id="subAcc" type="color" value="#ffe14a"></label>
       </div>
       <div class="row"><button class="btn" id="bPolish" disabled>ให้ Claude แก้คำผิด</button><button class="btn" id="bSrtOut" disabled>ส่งออก SRT</button><button class="btn dg" id="bClearSub" disabled>ลบซับทั้งหมด</button></div>
       <p class="note" id="subNote"></p>
@@ -221,12 +225,12 @@ a{color:var(--ac)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GRADES={none:{name:'ต้นฉบับ'},night:{name:'ค่ำคืน',desat:.25,tint:'#1b3a94',ta:.5,con:.4,vig:.55},teal:{name:'ภาพยนตร์',tint:'#0d7f8a',ta:.38,warm:'#ff9a3c',wa:.14,con:.35,vig:.35},warm:{name:'อบอุ่น',tint:'#ff8a3d',ta:.42,con:.25,vig:.35},cool:{name:'เย็นตา',tint:'#3aa0ff',ta:.36,con:.2,vig:.25},mono:{name:'ขาวดำ',desat:1,con:.5,vig:.5},vivid:{name:'สดจัด',con:.45,vig:.2}};
-const FONTS={Kanit:'800',Prompt:'700',Mitr:'600',Anton:'400'};
+const FONTS={Anuphan:'700',Kanit:'800',Prompt:'700',Mitr:'600',Anton:'400'};
 const SUBSTY={
-  clean:{name:'ขาวขอบดำ',font:'Kanit',color:'#ffffff',stroke:true,sc:'#000000',box:false,bg:'#000000',size:.075,anim:'pop'},
-  yellow:{name:'เหลืองขอบดำ',font:'Kanit',color:'#ffe14a',stroke:true,sc:'#000000',box:false,bg:'#000000',size:.08,anim:'pop'},
-  box:{name:'กล่องดำ',font:'Prompt',color:'#ffffff',stroke:false,sc:'#000000',box:true,bg:'#000000',size:.065,anim:'fade'},
-  lime:{name:'กล่องเขียว',font:'Mitr',color:'#111111',stroke:false,sc:'#000000',box:true,bg:'#c6f432',size:.068,anim:'pop'}};
+  clean:{name:'ขาวขอบดำ',font:'Anuphan',color:'#ffffff',stroke:true,sc:'#000000',box:false,bg:'#000000',size:.075,anim:'pop'},
+  yellow:{name:'เหลืองขอบดำ',font:'Anuphan',color:'#ffe14a',stroke:true,sc:'#000000',box:false,bg:'#000000',size:.08,anim:'pop'},
+  box:{name:'กล่องดำ',font:'Anuphan',color:'#ffffff',stroke:false,sc:'#000000',box:true,bg:'#000000',size:.065,anim:'fade'},
+  lime:{name:'กล่องเขียว',font:'Anuphan',color:'#111111',stroke:false,sc:'#000000',box:true,bg:'#c6f432',size:.068,anim:'pop'}};
 const S={clips:[],music:null,musicName:'',bpm:120,first:0,grade:'night',segs:[],sel:-1,playing:false,players:[],texts:[],tsel:null,t:0,total:0,subStyle:'clean',order:null};
 let AC=null,raf=0,t0=0,curSeg=-1,recorder=null,lastBlob=null,lastName='',srcNodes=[],nid=1,recording=false;
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -235,7 +239,7 @@ const fmt=s=>{s=Math.max(0,s);return String(Math.floor(s/60)).padStart(2,'0')+':
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* ---------- settings ---------- */
-const SET=['prompt','oDur','oEvery','oAsp','oRes','oTitle','oSub','oPunch','oTalk','vMusic','vClip','oDuck','subWords','subPos','elLang','oSnap'];
+const SET=['subMode','subAcc','prompt','oDur','oEvery','oAsp','oRes','oTitle','oSub','oPunch','oTalk','vMusic','vClip','oDuck','subWords','subPos','elLang','oSnap'];
 const save=()=>{const o={g:S.grade,ss:S.subStyle};SET.forEach(id=>{const e=$(id);o[id]=e.type==='checkbox'?e.checked:e.value});ls.set('beatcut2',JSON.stringify(o))};
 try{const o=JSON.parse(ls.get('beatcut2')||'null');if(o){SET.forEach(id=>{if(o[id]!==undefined){const e=$(id);if(e.type==='checkbox')e.checked=o[id];else e.value=o[id]}});if(o.g in GRADES)S.grade=o.g;if(o.ss in SUBSTY)S.subStyle=o.ss}}catch(e){}
 $('elKey').value=ls.get('beatcut_el')||'';$('pxKey').value=ls.get('beatcut_px')||'';$('pxKey').onchange=()=>{ls.set('beatcut_px',$('pxKey').value.trim());$('bAuto').disabled=!S.clips.length&&!$('pxKey').value.trim()};$('bAuto').disabled=!$('pxKey').value.trim();$('elKey').onchange=()=>{ls.set('beatcut_el',$('elKey').value.trim());updBtns()};
@@ -243,7 +247,8 @@ function drawGrades(){$('grades').innerHTML=Object.entries(GRADES).map(([k,g])=>
 function drawSubStyles(){$('subStyles').innerHTML=Object.entries(SUBSTY).map(([k,g])=>`<button type="button" class="chip" data-s="${k}" aria-pressed="${k===S.subStyle}">${g.name}</button>`).join('')}
 drawGrades();drawSubStyles();
 $('grades').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;S.grade=b.dataset.g;drawGrades();save();redraw()};
-$('subStyles').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;snap();S.subStyle=b.dataset.s;drawSubStyles();S.texts.filter(x=>x.kind==='sub').forEach(x=>Object.assign(x,SUBSTY[S.subStyle],{y:+$('subPos').value}));save();afterText()};
+$('subStyles').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;snap();S.subStyle=b.dataset.s;drawSubStyles();S.texts.filter(x=>x.kind==='sub').forEach(styleSub);save();afterText()};
+$('subAcc').addEventListener('input',()=>{S.texts.filter(x=>x.kind==='sub'&&x.imp).forEach(styleSub);redraw()});
 $('subPos').onchange=()=>{snap();S.texts.filter(x=>x.kind==='sub').forEach(x=>x.y=+$('subPos').value);save();afterText()};
 SET.forEach(id=>$(id).addEventListener('change',()=>{save();if(['oDur','oEvery','oAsp','oTalk'].includes(id)&&S.segs.length)build(S.order);else if(id==='oTitle'||id==='oSub'){syncTitles();afterText()}else redraw()}));
 $('oBpm').addEventListener('change',()=>{const v=+$('oBpm').value;if(v>=50&&v<=220){S.bpm=v;setMusicInfo();if(S.segs.length)build(S.order)}});
@@ -407,7 +412,7 @@ $('bAuto').onclick=async()=>{
   if(plan.grade in GRADES){S.grade=plan.grade;drawGrades()}
   if(plan.search){$('pxQ').value=plan.search}if(plan.search)$('pexels').href='https://www.pexels.com/search/videos/'+encodeURIComponent(plan.search)+'/?orientation='+($('oAsp').value==='16:9'?'landscape':'portrait');
   save();await build(plan.order&&plan.order.length?plan.order:used);
-  if(S.clips.some(c=>c.useAudio&&c.words)&&!S.texts.some(x=>x.kind==='sub'))subsFromWords();
+  if(S.clips.some(c=>c.useAudio&&c.words)&&!S.texts.some(x=>x.kind==='sub'))await subsFromWords();
   $('bAuto').disabled=false;play(false);
 };
 
@@ -467,10 +472,10 @@ function syncTitles(){
 }
 function afterText(){drawTimeline();drawLayers();drawInsp();redraw();updBtns()}
 function delText(id){snap();S.texts=S.texts.filter(x=>x.id!==id);if(S.tsel===id)S.tsel=null;afterText()}
-$('bAddText').onclick=()=>{snap();const P=60/S.bpm,s=snapT(S.t),L=mkText({start:s,end:Math.min(S.total,s+4*P),y:.3,text:'พิมพ์ข้อความ',box:true,bg:'#c6f432',color:'#111111',font:'Mitr',size:.07,anim:'pop'});S.texts.push(L);S.tsel=L.id;tab('text');afterText();setTimeout(()=>{const a=$('iText');if(a){a.focus();a.select()}},50)};
+$('bAddText').onclick=()=>{snap();const P=60/S.bpm,s=snapT(S.t),L=mkText({start:s,end:Math.min(S.total,s+4*P),y:.3,text:'พิมพ์ข้อความ',box:true,bg:'#c6f432',color:'#111111',font:'Anuphan',size:.07,anim:'pop'});S.texts.push(L);S.tsel=L.id;tab('text');afterText();setTimeout(()=>{const a=$('iText');if(a){a.focus();a.select()}},50)};
 function drawLayers(){const L=[...S.texts].sort((a,b)=>a.start-b.start);$('layers').innerHTML=L.length?L.map(x=>`<button class="layer" data-id="${x.id}" style="${x.id===S.tsel?'border-color:var(--ac)':''}"><i>${x.kind==='sub'?'SUB':'TXT'} ${fmt(x.start)}</i><span>${esc(x.text)}</span></button>`).join(''):'<p class="note">ยังไม่มีข้อความ</p>'}
 $('layers').onclick=e=>{const b=e.target.closest('[data-id]');if(b)selText(b.dataset.id,true)};
-function selText(id,seekTo){S.tsel=id;const L=S.texts.find(x=>x.id===id);if(L&&seekTo&&!(S.t>=L.start&&S.t<L.end))seekTime(L.start+.05);afterText()}
+function selText(id,seekTo){S.tsel=id;const L=S.texts.find(x=>x.id===id);if(L&&seekTo&&!(S.t>=L.start&&S.t<L.end))seekTime(L.start+Math.min(.35,(L.end-L.start)/2));afterText()}
 function drawInsp(){
   const L=S.texts.find(x=>x.id===S.tsel);if(!L){$('insp').innerHTML='<p class="note">แตะข้อความบนจอหรือบนไทม์ไลน์เพื่อแก้ไข</p>';return}
   const o=(v,l)=>`<option value="${v}" ${L.anim===v?'selected':''}>${l}</option>`;
@@ -483,6 +488,7 @@ function drawInsp(){
   <label>สีกล่อง/ขอบ<input id="iBg" type="color" value="${L.box?L.bg:L.sc}"></label>
   <label class="ck"><input id="iBox" type="checkbox" ${L.box?'checked':''}> กล่องพื้นหลัง</label>
   <label class="ck"><input id="iStroke" type="checkbox" ${L.stroke?'checked':''}> ขอบตัวอักษร</label>
+  ${L.kind==='sub'?`<label class="full ck"><input id="iImp" type="checkbox" ${L.imp?'checked':''}> ข้อความสำคัญ (ตัวใหญ่ + สีเน้น)</label>`:''}
   <label>เริ่ม (วิ)<input id="iStart" type="number" step="0.1" min="0" value="${L.start.toFixed(2)}"></label>
   <label>จบ (วิ)<input id="iEnd" type="number" step="0.1" min="0" value="${L.end.toFixed(2)}"></label>
   </div><div class="row" style="margin-top:10px"><button class="btn sm" id="iCenter">จัดกึ่งกลาง</button><button class="btn sm" id="iDup">ทำซ้ำ</button>${L.kind==='sub'?'<button class="btn sm" id="iAll">ใช้สไตล์นี้กับซับทั้งหมด</button>':''}<button class="btn sm dg" id="iDel">ลบ</button></div>`;
@@ -495,6 +501,7 @@ function drawInsp(){
   $('iCenter').onclick=()=>{snap();L.x=.5;redraw()};
   $('iDup').onclick=()=>{snap();const n=mkText({...L,id:undefined,role:undefined,kind:'text',y:Math.min(.95,L.y+.08)});n.id='t'+(nid++);S.texts.push(n);S.tsel=n.id;afterText()};
   $('iDel').onclick=()=>delText(L.id);
+  if($('iImp'))$('iImp').onchange=()=>{snap();L.imp=$('iImp').checked;styleSub(L);afterText()};
   if($('iAll'))$('iAll').onclick=()=>{snap();S.texts.filter(x=>x.kind==='sub').forEach(x=>Object.assign(x,{font:L.font,anim:L.anim,size:L.size,color:L.color,bg:L.bg,sc:L.sc,box:L.box,stroke:L.stroke,y:L.y,x:L.x}));afterText()};
 }
 
@@ -605,7 +612,7 @@ let tdrag=null;
     if(tdrag.mode==='end')L.end=Math.min(S.total,Math.max(L.start+.15,snapT(tdrag.e0+dt)));
     else{const d=tdrag.e0-tdrag.s0;L.start=Math.max(0,Math.min(S.total-d,snapT(tdrag.s0+dt)));L.end=L.start+d}
     L.userTime=1;const n=tr.querySelector(`[data-id="${L.id}"]`);if(n){n.style.left=(L.start/S.total*100)+'%';n.style.width=`calc(${(L.end-L.start)/S.total*100}% - 1px)`}});
-  const end=()=>{if(!tdrag)return;const L=tdrag.L,m=tdrag.moved;tdrag=null;if(!m)U.pop();drawTimeline();drawInsp();seekTime(Math.max(L.start+.05,Math.min(L.end-.05,S.t>=L.start&&S.t<L.end?S.t:L.start+.05)))};
+  const end=()=>{if(!tdrag)return;const L=tdrag.L,m=tdrag.moved;tdrag=null;if(!m)U.pop();drawTimeline();drawInsp();seekTime(Math.max(L.start+Math.min(.35,(L.end-L.start)/2),Math.min(L.end-.05,S.t>=L.start+.3&&S.t<L.end?S.t:L.start+Math.min(.35,(L.end-L.start)/2))))};
   tr.addEventListener('pointerup',end);tr.addEventListener('pointercancel',end)});
 function segInfo(){const s=S.segs[S.sel];$('segbar').classList.add('on');$('segInfo').textContent=`ช็อต ${S.sel+1}: คลิป ${S.clips.indexOf(s.clip)+1} · เริ่มที่ ${s.inPt.toFixed(1)} วิ · ${s.beats} บีท`}
 $('segbar').onclick=async e=>{const a=e.target.closest('[data-a]');if(!a||S.sel<0)return;stop();const s=S.segs[S.sel],pool=S.clips.filter(c=>c.on).length?S.clips.filter(c=>c.on):S.clips;
@@ -621,18 +628,47 @@ function chunk(text){const N=+$('subWords').value,MC=maxChars(),out=[];
   text.split(/\n+/).forEach(par=>{let cur=[],len=0;const push=()=>{const s=cur.join('').trim();if(s)out.push(s);cur=[];len=0};
     for(const w of words(par)){const wl=w.trim().length;if(!wl){if(cur.length)cur.push(w);continue}
       if(cur.length&&(cur.filter(x=>x.trim()).length>=N||len+wl>MC))push();cur.push(w);len+=wl;if(/[.!?。…,]$/.test(w))push()}push()});return out}
-function addSubs(list){snap();S.texts=S.texts.filter(x=>x.kind!=='sub');const st=SUBSTY[S.subStyle],y=+$('subPos').value;
-  list.forEach(c=>{if(c.e-c.s<.1||c.s>=S.total)return;S.texts.push(mkText({kind:'sub',...st,text:c.text,start:c.s,end:Math.min(S.total,c.e),y,shadow:true}))});
-  step('title','ok',`ชื่อเรื่อง ${$('oTitle').value||'-'} · ซับ ${list.length} ท่อน`);afterText();$('subNote').textContent=`ใส่ซับแล้ว ${list.length} ท่อน แตะที่ซับบนจอหรือไทม์ไลน์เพื่อแก้คำและย้ายตำแหน่ง`}
-$('bAlign').onclick=async()=>{const txt=$('script').value.trim();if(!txt){$('subNote').textContent='วางบทพูดก่อน';return}
-  let caps=null;const sample=await getSample();
-  if(sample){$('subNote').textContent='Claude กำลังแบ่งท่อนซับ…';$('bAlign').disabled=true;try{const n=$('subWords').value,r=await sample(`แบ่งบทพูดภาษาไทยต่อไปนี้เป็นท่อนซับวิดีโอสั้น ท่อนละ ${n==='6'?'4-8':n==='2'?'1-2':'2-3'} คำ ตัดตรงจุดที่หายใจหรือจบวลีตามธรรมชาติ ห้ามตัดกลางคำ ห้ามเปลี่ยนหรือเพิ่มคำ ตอบเป็น JSON array ของข้อความเท่านั้น:\n${txt}`,{modelTier:'quick'});const m=(r.text||'').match(/\[[\s\S]*\]/);const a=m?JSON.parse(m[0]):null;if(Array.isArray(a)&&a.length)caps=a.map(String).filter(Boolean)}catch(e){}$('bAlign').disabled=false}
-  if(!caps)caps=chunk(txt);let reg=speechOnTimeline();const viaSpeech=reg.length>0;if(!reg.length)reg=[{s:0,e:S.total}];
+const STOP=new Set('ที่สุด เท่านั้น แค่ มาก จริงๆ จริง สุด นี่ แหละ เหมือน อย่าง ครับ ค่ะ คะ นะ นะคะ นะครับ จ้า จ้ะ อ่ะ อะ เออ เอ่อ อืม ก็ ที่ และ แล้ว จะ ได้ มี เป็น ว่า ให้ ไป มา ของ กับ ใน คือ เรา ผม ฉัน มัน นี้ นั้น โน้น เลย แต่ หรือ ถ้า เพราะ ซึ่ง อยู่ กัน ก่อน แบบ อัน ตัว คน ทำ การ ความ ไหม มั้ย ล่ะ หน่อย ด้วย ยัง เขา เธอ คุณ พวก บ้าง จาก ถึง โดย เมื่อ ตอน the a an and or of to in is it this that i you we'.split(' '));
+function styleSub(x){const st=SUBSTY[S.subStyle],acc=$('subAcc').value;Object.assign(x,st,{y:+$('subPos').value});if(x.imp){x.size=st.size*1.35;x.anim='pop';if(st.box)x.bg=acc;else x.color=acc}}
+function addSubs(list){snap();S.texts=S.texts.filter(x=>x.kind!=='sub');let n=0;
+  list.forEach(c=>{if(c.e-c.s<.1||c.s>=S.total)return;const L=mkText({kind:'sub',text:c.text,start:c.s,end:Math.min(S.total,c.e),imp:!!c.imp,shadow:true});styleSub(L);S.texts.push(L);n++});
+  step('title','ok',`ชื่อเรื่อง ${$('oTitle').value||'-'} · ซับ ${n} ท่อน`);afterText();$('subNote').textContent=`ใส่ซับแล้ว ${n} ท่อน${list.some(c=>c.imp)?` (เน้น ${list.filter(c=>c.imp).length} ข้อความสำคัญ)`:''} แตะที่ซับบนจอหรือไทม์ไลน์เพื่อแก้คำและย้ายตำแหน่ง`}
+function place(caps){let reg=speechOnTimeline();if(!reg.length)reg=[{s:0,e:S.total}];
   const tot=reg.reduce((a,r)=>a+r.e-r.s,0),weights=caps.map(c=>Math.max(2,c.replace(/\s/g,'').length)),W=weights.reduce((a,b)=>a+b,0);
   let ri=0,pos=reg[0].s;const out=[];
   caps.forEach((text,i)=>{let need=tot*weights[i]/W;let r=reg[ri];if(r.e-pos<need*.4&&ri<reg.length-1){ri++;r=reg[ri];pos=r.s}
-    const s=pos,e=Math.min(r.e,pos+need);out.push({text,s,e:Math.max(e,s+.3)});pos=e;if(pos>=r.e-.05&&ri<reg.length-1){ri++;pos=reg[ri].s}});
-  addSubs(out);if(!viaSpeech)$('subNote').textContent+=' (ไม่พบช็อตที่มีเสียงพูด จึงกระจายทั้งคลิป)'};
+    const s=pos,e=Math.min(r.e,pos+need);out.push({text,s,e:Math.max(e,s+.3)});pos=e;if(pos>=r.e-.05&&ri<reg.length-1){ri++;pos=reg[ri].s}});return out}
+function tokensFromScript(txt){const out=[];place(chunk(txt)).forEach(c=>{const ws=words(c.text),L=Math.max(1,c.text.length);let o=0;
+  ws.forEach(w=>{const s=c.s+(c.e-c.s)*o/L;o+=w.length;out.push({text:w,s,e:c.s+(c.e-c.s)*o/L,sp:!w.trim()})});out.push({text:' ',s:c.e,e:c.e,sp:true})});return out}
+function tokensFromWords(){const out=[];S.segs.forEach(s=>{const ws=s.aud&&s.clip.words;if(!ws)return;
+  ws.forEach(w=>{if(w.e<=s.inPt||w.s>=s.inPt+s.len)return;out.push({text:w.text,s:s.start+Math.max(0,w.s-s.inPt),e:s.start+Math.min(s.len,w.e-s.inPt),sp:w.sp})});out.push({text:' ',s:s.start+s.len,e:s.start+s.len,sp:true,brk:true})});return out}
+function fullFromTokens(tk){const N=+$('subWords').value,MC=maxChars(),out=[];let cur=null;
+  const flush=()=>{if(cur&&cur.text.trim()){cur.text=cur.text.trim();out.push(cur)}cur=null};
+  tk.forEach(w=>{if(w.sp){if(w.brk)flush();else if(cur)cur.text+=thai(cur.text)?'':' ';return}
+    if(cur&&(cur.n>=N||cur.text.length+w.text.length>MC||w.s-cur.e>.45))flush();
+    if(!cur)cur={text:'',s:w.s,e:w.e,n:0};cur.text+=w.text;cur.e=w.e;cur.n++;if(/[.!?,]$/.test(w.text))flush()});flush();return out}
+function phrase(tk,a,b){let t='';for(let i=a;i<=b;i++){const w=tk[i];if(w.sp){if(t&&!thai(t))t+=' '}else t+=w.text.trim()}return t.trim()}
+function finishKeys(tk,picks){picks.sort((x,y)=>x.a-y.a);const out=[];
+  picks.forEach((p,i)=>{const s=tk[p.a].s,nx=picks[i+1]?tk[picks[i+1].a].s-.05:S.total;let e=Math.max(tk[p.b].e+.35,s+.7);e=Math.min(e,s+2.2,nx);if(e-s>.2)out.push({text:phrase(tk,p.a,p.b),s,e,imp:p.imp})});return out.filter(x=>x.text)}
+function keyLocal(tk){const isC=w=>{const t=w.text.trim().toLowerCase();return !w.sp&&t.length>=2&&!STOP.has(t)||/^\d+$/.test(t)};const cands=[];let run=null;
+  const end=()=>{if(run){for(let k=0;k<run.length;k+=3){const part=run.slice(k,k+3),tx=part.map(i=>tk[i].text.trim()).join('');const sc=Math.min(tx.length,14)+(/\d/.test(tx)?6:0)+(/[a-z]{3,}/i.test(tx)?2:0);cands.push({a:part[0],b:part[part.length-1],sc})}}run=null};
+  tk.forEach((w,i)=>{if(isC(w)){if(!run)run=[];run.push(i)}else if(w.sp&&run&&/^\d+$/.test(tk[run[run.length-1]].text.trim())&&!w.brk){}else end()});end();
+  const span=tk.length?tk[tk.length-1].e-tk[0].s:0,want=Math.max(1,Math.round(span/1.8));cands.sort((x,y)=>y.sc-x.sc);
+  const picked=[];for(const c of cands){if(picked.length>=want)break;if(picked.some(p=>Math.abs(tk[p.a].s-tk[c.a].s)<1.1))continue;picked.push(c)}
+  const th=picked.map(c=>c.sc).sort((a,b)=>b-a)[Math.max(0,Math.ceil(picked.length*.25)-1)]||99;
+  return finishKeys(tk,picked.map(c=>({a:c.a,b:c.b,imp:c.sc>=th})))}
+async function keyAI(tk){const sample=await getSample();if(!sample)return null;const ids=tk.map((w,i)=>i).filter(i=>!tk[i].sp);if(!ids.length)return null;
+  const list=ids.map(i=>`${i}: ${tk[i].text.trim()} (${tk[i].s.toFixed(1)}s)`).join('\n'),span=tk[tk.length-1].e-tk[0].s;
+  const r=await sample(`นี่คือคำพูดในคลิปวิดีโอสั้น แยกเป็นคำพร้อมเลขลำดับและเวลา\n${list}\n\nเลือกคำหรือวลีสั้นๆ (1-3 คำที่อยู่ติดกัน) ที่สำคัญ เพื่อทำซับแบบเน้นคำสั้นๆ ไม่ต้องใส่ทุกคำ ประมาณ ${Math.max(1,Math.round(span/2))} อัน กระจายทั้งคลิป เลือกคำที่มีความหมาย ตัวเลข ชื่อ หรือคำที่สะดุดใจ ห้ามเลือกคำลงท้ายอย่าง ครับ ค่ะ นะ ให้ imp=true กับข้อความที่สำคัญที่สุดประมาณ 1 ใน 4 ตอบ JSON array อย่างเดียว: [{"from":เลข,"to":เลข,"imp":true|false}]`,{modelTier:'default'});
+  const m=(r.text||'').match(/\[[\s\S]*\]/);const a=m?JSON.parse(m[0]):null;if(!Array.isArray(a)||!a.length)return null;
+  const picks=a.map(p=>({a:p.from|0,b:Math.max(p.from|0,p.to|0),imp:!!p.imp})).filter(p=>tk[p.a]&&tk[p.b]&&p.b-p.a<8);return picks.length?finishKeys(tk,picks):null}
+async function makeSubs(tk,claudeFull){const key=$('subMode').value==='key';
+  if(key){$('subNote').textContent='กำลังเลือกคำสำคัญ…';let out=null;try{out=await keyAI(tk)}catch(e){}const by=out?'Claude':'ระบบในเครื่อง';if(!out)out=keyLocal(tk);addSubs(out);$('subNote').textContent=`${by} เลือกคำสำคัญ ${out.length} ท่อน · `+$('subNote').textContent;return}
+  addSubs(claudeFull||fullFromTokens(tk))}
+$('bAlign').onclick=async()=>{const txt=$('script').value.trim();if(!txt){$('subNote').textContent='วางบทพูดก่อน';return}$('bAlign').disabled=true;
+  let full=null;const sample=await getSample();
+  if(sample&&$('subMode').value!=='key'){$('subNote').textContent='Claude กำลังแบ่งท่อนซับ…';try{const n=$('subWords').value,r=await sample(`แบ่งบทพูดภาษาไทยต่อไปนี้เป็นท่อนซับวิดีโอสั้น ท่อนละ ${n==='6'?'4-8':n==='2'?'1-2':'2-3'} คำ ตัดตรงจุดที่หายใจหรือจบวลีตามธรรมชาติ ห้ามตัดกลางคำ ห้ามเปลี่ยนหรือเพิ่มคำ ตอบเป็น JSON array ของข้อความเท่านั้น:\n${txt}`,{modelTier:'quick'});const m=(r.text||'').match(/\[[\s\S]*\]/);const a=m?JSON.parse(m[0]):null;if(Array.isArray(a)&&a.length)full=place(a.map(String).filter(Boolean))}catch(e){}}
+  await makeSubs(tokensFromScript(txt),full);if(!speechOnTimeline().length)$('subNote').textContent+=' (ไม่พบช็อตที่มีเสียงพูด จึงกระจายทั้งคลิป)';$('bAlign').disabled=false};
 function parseT(s){const m=s.match(/(\d+):(\d+):(\d+)[,.](\d+)/);return m?+m[1]*3600+ +m[2]*60+ +m[3]+ +m[4]/1000:0}
 $('fSrt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const txt=await f.text();
   const out=txt.replace(/\r/g,'').split(/\n\n+/).map(b=>{const l=b.split('\n'),i=l.findIndex(x=>x.includes('-->'));if(i<0)return null;const [a,c]=l[i].split('-->');return {s:parseT(a),e:parseT(c),text:l.slice(i+1).join('\n').trim()}}).filter(x=>x&&x.text);
@@ -660,15 +696,8 @@ $('bTrans').onclick=async()=>{const key=$('elKey').value.trim(),list=S.clips.fil
       const j=await r.json();c.words=(j.words||[]).filter(w=>w.type!=='audio_event').map(w=>({text:w.text,s:w.start,e:w.end,sp:w.type==='spacing'}));c.useAudio=true;ok++}
     catch(e){err='เชื่อมต่อ ElevenLabs ไม่ได้ ถ้าเปิดจากลิงก์ Claude ให้ใช้วิธีวางบทแทน';break}}
   $('transNote').textContent=ok?`ถอดเสียงแล้ว ${ok} คลิป`+(err?' · '+err:''):err;$('bTrans').disabled=false;
-  if(ok){refreshPool();if(S.segs.length){const o=[...S.order];S.clips.filter(c=>c.on&&c.words&&!o.includes(c)).forEach(c=>o.splice(1,0,c));await build(o);subsFromWords();$('transNote').textContent+=` · ใส่ซับแล้ว ${S.texts.filter(x=>x.kind==='sub').length} ท่อน`}}};
-function subsFromWords(){const N=+$('subWords').value,MC=maxChars(),out=[];
-  S.segs.forEach(s=>{const ws=s.aud&&s.clip.words;if(!ws)return;let cur=null;
-    const flush=()=>{if(cur&&cur.text.trim()){cur.text=cur.text.trim();out.push(cur)}cur=null};
-    ws.forEach(w=>{if(w.e<=s.inPt||w.s>=s.inPt+s.len)return;const ts=s.start+Math.max(0,w.s-s.inPt),te=s.start+Math.min(s.len,w.e-s.inPt);
-      if(w.sp){if(cur)cur.text+=thai(cur.text)?'':' ';return}
-      if(cur&&(cur.n>=N||cur.text.length+w.text.length>MC||ts-cur.e>.45))flush();
-      if(!cur)cur={text:'',s:ts,e:te,n:0};cur.text+=w.text;cur.e=te;cur.n++;if(/[.!?,]$/.test(w.text))flush()});flush()});
-  if(out.length)addSubs(out);}
+  if(ok){refreshPool();if(S.segs.length){const o=[...S.order];S.clips.filter(c=>c.on&&c.words&&!o.includes(c)).forEach(c=>o.splice(1,0,c));await build(o);await subsFromWords();$('transNote').textContent+=` · ใส่ซับแล้ว ${S.texts.filter(x=>x.kind==='sub').length} ท่อน`}}};
+async function subsFromWords(){const tk=tokensFromWords();if(tk.some(w=>!w.sp))await makeSubs(tk)}
 
 /* ---------- playback / export ---------- */
 async function play(rec){
@@ -723,6 +752,7 @@ $('bSave').onclick=async()=>{if(!lastBlob)return;const dl=await getDL();
 
 demoMusic().catch(()=>{$('musicInfo').textContent='เลือกเพลงเพื่อเริ่ม'});
 drawInsp();updBtns();
+Promise.all(Object.entries(FONTS).map(([f,w])=>document.fonts.load(`${w} 40px "${f}"`))).then(redraw).catch(()=>{});
 }
 </script>
 </body>
