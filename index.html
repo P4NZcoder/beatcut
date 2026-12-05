@@ -65,6 +65,11 @@ textarea{width:100%;min-height:96px;resize:vertical;background:var(--p);border:1
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--ln);background:var(--p);font-size:13px}
 .chip[aria-pressed=true]{border-color:var(--ac);color:var(--ac)}
+.wbox{display:flex;flex-direction:column;gap:6px}.wbox .lbl{font-size:12px;color:var(--mu)}
+.wchips{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border:1px dashed var(--ln);border-radius:10px;min-height:38px;transition:border-color .2s}.wchips.hint{border-color:var(--ac)}
+.wchip{font:600 13px "Anuphan",sans-serif;padding:4px 8px;border-radius:8px;border:1px solid var(--ln);background:var(--p);color:var(--ink);min-height:30px}
+.wchip[aria-pressed=true]{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.wtools{flex-wrap:wrap;gap:6px;align-items:center}.wtools input[type=color]{width:40px;height:32px;padding:0;border-radius:8px}
 .tpls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tpl{display:flex;flex-direction:column;gap:4px;text-align:start;border:1.5px solid var(--ln);border-radius:12px;background:var(--p);padding:8px;color:var(--ink)}
 .tpl[aria-pressed=true]{border-color:var(--ac)}.tpl b{font-size:13px;font-weight:600}.tpl small{font-size:11px;color:var(--mu);line-height:1.35}
@@ -554,33 +559,58 @@ $('bAddText').onclick=()=>{snap();const P=60/S.bpm,s=Math.min(S.t,snapT(S.t)),L=
 function drawLayers(){const L=[...S.texts].sort((a,b)=>a.start-b.start);$('layers').innerHTML=L.length?L.map(x=>`<button class="layer" data-id="${x.id}" style="${x.id===S.tsel?'border-color:var(--ac)':''}"><i>${x.kind==='sub'?'SUB':'TXT'} ${fmt(x.start)}</i><span>${esc(x.text)}</span></button>`).join(''):'<p class="note">ยังไม่มีข้อความ</p>'}
 $('layers').onclick=e=>{const b=e.target.closest('[data-id]');if(b)selText(b.dataset.id,true)};
 function selText(id,seekTo){S.tsel=id;const L=S.texts.find(x=>x.id===id);if(L&&seekTo&&!(S.t>=L.start&&S.t<L.end))seekTime(L.start+Math.min(.35,(L.end-L.start)/2));afterText()}
-function drawInsp(){
+const wsel=new Set();let wselId=null;
+function rawIdx(raw,pos){let n=0;for(let i=0;i<raw.length;i++){if(raw[i]==='*')continue;if(n===pos)return i;n++}return raw.length}
+function remapWs(L,old){if(!L.ws||!L.ws.length)return;const nw=L.text.replace(/\*/g,'');if(nw===old)return;let p=0;while(p<old.length&&p<nw.length&&old[p]===nw[p])p++;let q=0;while(q<old.length-p&&q<nw.length-p&&old[old.length-1-q]===nw[nw.length-1-q])q++;
+  const oe=old.length-q,d=nw.length-old.length;L.ws=L.ws.filter(r=>r.b<=p||r.a>=oe).map(r=>r.a>=oe?{...r,a:r.a+d,b:r.b+d}:r)}
+function drawWords(L){if(wselId!==L.id){wsel.clear();wselId=L.id}const el=$('iWords');if(!el)return;el.innerHTML=toksOf(L.text).filter(o=>o.t.trim()).map(o=>{const r=L.ws&&L.ws.find(r=>o.a>=r.a&&o.a<r.b);
+  return `<button type="button" class="wchip" data-a="${o.a}" aria-pressed="${wsel.has(o.a)}" style="${r&&r.c?'color:'+r.c+';':o.em?'color:'+(L.emc||'#ffe14a')+';':''}${r&&r.sc?'font-size:'+Math.round(13*Math.min(1.6,Math.max(.75,r.sc)))+'px':''}">${esc(o.t)}</button>`}).join('')}
+function drawInsp(){wselId=null;
   const L=S.texts.find(x=>x.id===S.tsel);if(!L){$('insp').innerHTML='<p class="note">แตะข้อความบนจอหรือบนไทม์ไลน์เพื่อแก้ไข</p>';return}
   const o=(v,l)=>`<option value="${v}" ${L.anim===v?'selected':''}>${l}</option>`;
   $('insp').innerHTML=`<div class="set">
   <label class="full">ข้อความ ${L.kind==='sub'?'(ซับ)':''} · ใส่ *คำ* เพื่อเน้นสี<textarea id="iText" style="min-height:64px">${esc(L.text)}</textarea></label>
   <label>ฟอนต์<select id="iFont">${Object.keys(FONTS).map(f=>`<option ${L.font===f?'selected':''}>${f}</option>`).join('')}</select></label>
   <label>แอนิเมชัน<select id="iAnim">${o('none','ไม่มี')+o('fade','ค่อยๆ ปรากฏ')+o('pop','เด้ง')+o('spread','ขยายตัวอักษร')+o('type','พิมพ์ทีละตัว')+o('slide','เลื่อนขึ้น')}</select></label>
-  <label class="full">ขนาด<input id="iSize" type="range" min="0.025" max="0.3" step="0.005" value="${L.size}"></label>
+  <div class="full wbox"><span class="lbl">แตะเลือกคำ แล้วปรับเฉพาะคำนั้น</span><div class="wchips" id="iWords"></div>
+    <div class="row wtools"><button class="btn sm" id="wDn" title="ลดขนาดคำ">A−</button><button class="btn sm" id="wUp" title="เพิ่มขนาดคำ">A+</button><input id="wCol" type="color" value="${L.emc||'#ffe14a'}" title="สีคำ"><button class="btn sm" id="wClr">ล้างสไตล์คำ</button><button class="btn sm dg" id="wDel">ลบคำ</button></div></div>
+  <label class="full">ขนาดทั้งข้อความ<input id="iSize" type="range" min="0.025" max="0.3" step="0.005" value="${L.size}"></label>
+  <label class="full">หมุน <span id="iRotV">${L.rot||0}°</span><input id="iRot" type="range" min="-180" max="180" step="1" value="${L.rot||0}"></label>
   <label>สีตัวอักษร<input id="iColor" type="color" value="${L.color}"></label>
-  <label>สีกล่อง/ขอบ<input id="iBg" type="color" value="${L.box?L.bg:L.sc}"></label>
-  <label class="ck"><input id="iBox" type="checkbox" ${L.box?'checked':''}> กล่องพื้นหลัง</label>
+  <label>สีเน้น (*คำ*)<input id="iEmc" type="color" value="${L.emc||'#ffe14a'}"></label>
   <label class="ck"><input id="iStroke" type="checkbox" ${L.stroke?'checked':''}> ขอบตัวอักษร</label>
-  ${L.kind==='sub'?`<label class="full ck"><input id="iImp" type="checkbox" ${L.imp?'checked':''}> ข้อความสำคัญ (ตัวใหญ่ + สีเน้น)</label>`:''}
+  <label>สีขอบ<input id="iSc" type="color" value="${L.sc}"></label>
+  <label class="full">ความหนาขอบ<input id="iSw" type="range" min="0.04" max="0.4" step="0.01" value="${L.sw==null?.16:L.sw}"></label>
+  <label class="ck"><input id="iBox" type="checkbox" ${L.box?'checked':''}> กรอบ/กล่องพื้นหลัง</label>
+  <label>สีกล่อง<input id="iBg" type="color" value="${L.bg}"></label>
+  <label class="full">ความทึบกล่อง<input id="iBga" type="range" min="0.1" max="1" step="0.05" value="${L.bga==null?1:L.bga}"></label>
+  <label class="ck"><input id="iShadow" type="checkbox" ${L.shadow?'checked':''}> เงา</label>
+  <label>ความเข้มเงา<input id="iShb" type="range" min="0.05" max="0.8" step="0.05" value="${L.shb==null?.25:L.shb}"></label>
   <label>เริ่ม (วิ)<input id="iStart" type="number" step="0.1" min="0" value="${L.start.toFixed(2)}"></label>
   <label>จบ (วิ)<input id="iEnd" type="number" step="0.1" min="0" value="${L.end.toFixed(2)}"></label>
-  </div><div class="row" style="margin-top:10px"><button class="btn sm" id="iCenter">จัดกึ่งกลาง</button><button class="btn sm" id="iDup">ทำซ้ำ</button>${L.kind==='sub'?'<button class="btn sm" id="iAll">ใช้สไตล์นี้กับซับทั้งหมด</button>':''}<button class="btn sm dg" id="iDel">ลบ</button></div>`;
+  </div><div class="row" style="margin-top:10px"><button class="btn sm" id="iCenter">จัดกึ่งกลาง</button><button class="btn sm" id="iRot0">ไม่หมุน</button><button class="btn sm" id="iDup">ทำซ้ำ</button>${L.kind==='sub'?'<button class="btn sm" id="iAll">ใช้สไตล์นี้กับซับทั้งหมด</button>':''}<button class="btn sm dg" id="iDel">ลบ</button></div>`;
   let typing=false;
-  $('iText').oninput=()=>{if(!typing){snap();typing=true}L.text=$('iText').value;redraw();drawTimeline();drawLayers()};
-  const ch=(id,fn)=>$(id).addEventListener(id==='iSize'||id==='iColor'||id==='iBg'?'input':'change',()=>{if(!ch.busy){snap();ch.busy=true;setTimeout(()=>ch.busy=false,600)}fn($(id));redraw();drawTimeline()});
-  ch('iFont',e=>L.font=e.value);ch('iAnim',e=>L.anim=e.value);ch('iSize',e=>L.size=+e.value);ch('iColor',e=>L.color=e.value);
-  ch('iBg',e=>{if(L.box)L.bg=e.value;else{L.sc=e.value;L.stroke=true;$('iStroke').checked=true}});ch('iBox',e=>L.box=e.checked);ch('iStroke',e=>L.stroke=e.checked);
+  $('iText').oninput=()=>{if(!typing){snap();typing=true}const o=L.text.replace(/\*/g,'');L.text=$('iText').value;remapWs(L,o);wsel.clear();drawWords(L);redraw();drawTimeline();drawLayers()};
+  drawWords(L);$('iWords').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=+b.dataset.a;wsel.has(a)?wsel.delete(a):wsel.add(a);drawWords(L)};
+  const wsAct=fn=>{const tk=toksOf(L.text).filter(o=>wsel.has(o.a));if(!tk.length){$('iWords').classList.add('hint');setTimeout(()=>$('iWords').classList.remove('hint'),700);return}snap();fn(tk);drawWords(L);redraw();drawTimeline();drawLayers()};
+  const wsGet=o=>{L.ws=L.ws||[];let r=L.ws.find(r=>r.a===o.a&&r.b===o.b);if(!r){L.ws=L.ws.filter(r=>!(o.a<r.b&&o.b>r.a));r={a:o.a,b:o.b};L.ws.push(r)}return r};
+  $('wUp').onclick=()=>wsAct(tk=>tk.forEach(o=>{const r=wsGet(o);r.sc=Math.min(3,(r.sc||1)*1.2)}));
+  $('wDn').onclick=()=>wsAct(tk=>tk.forEach(o=>{const r=wsGet(o);r.sc=Math.max(.4,(r.sc||1)/1.2)}));
+  $('wCol').oninput=()=>wsAct(tk=>tk.forEach(o=>wsGet(o).c=$('wCol').value));
+  $('wClr').onclick=()=>wsAct(tk=>{L.ws=(L.ws||[]).filter(r=>!tk.some(o=>o.a<r.b&&o.b>r.a))});
+  $('wDel').onclick=()=>wsAct(tk=>{const o=L.text.replace(/\*/g,'');[...tk].sort((x,y)=>y.a-x.a).forEach(t=>{const a=rawIdx(L.text,t.a),b=rawIdx(L.text,t.b);L.text=L.text.slice(0,a)+L.text.slice(b)});L.text=L.text.replace(/\*\s*\*/g,'').replace(/ {2,}/g,' ');remapWs(L,o);wsel.clear();$('iText').value=L.text});
+  const ch=(id,fn)=>$(id).addEventListener(/^i(Size|Color|Bg|Rot|Sw|Bga|Shb|Emc|Sc)$/.test(id)?'input':'change',()=>{if(!ch.busy){snap();ch.busy=true;setTimeout(()=>ch.busy=false,600)}fn($(id));redraw();drawTimeline()});
+  ch('iFont',e=>L.font=e.value);ch('iAnim',e=>L.anim=e.value);ch('iSize',e=>L.size=+e.value);ch('iColor',e=>L.color=e.value);ch('iEmc',e=>L.emc=e.value);
+  ch('iRot',e=>{L.rot=+e.value;$('iRotV').textContent=L.rot+'°'});ch('iSc',e=>{L.sc=e.value;L.stroke=true;$('iStroke').checked=true});ch('iSw',e=>{L.sw=+e.value;L.stroke=true;$('iStroke').checked=true});
+  ch('iBg',e=>{L.bg=e.value;L.box=true;$('iBox').checked=true});ch('iBga',e=>{L.bga=+e.value;L.box=true;$('iBox').checked=true});ch('iBox',e=>L.box=e.checked);ch('iStroke',e=>L.stroke=e.checked);
+  ch('iShadow',e=>L.shadow=e.checked);ch('iShb',e=>{L.shb=+e.value;L.shadow=true;$('iShadow').checked=true});
+  $('iRot0').onclick=()=>{snap();L.rot=0;drawInsp();redraw()};
   ch('iStart',e=>{L.start=Math.max(0,Math.min(+e.value,L.end-.1));L.userTime=1});ch('iEnd',e=>{L.end=Math.min(S.total,Math.max(+e.value,L.start+.1));L.userTime=1});
   $('iCenter').onclick=()=>{snap();L.x=.5;redraw()};
-  $('iDup').onclick=()=>{snap();const n=mkText({...L,id:undefined,role:undefined,kind:'text',y:Math.min(.95,L.y+.08)});n.id='t'+(nid++);S.texts.push(n);S.tsel=n.id;afterText()};
+  $('iDup').onclick=()=>{snap();const n=mkText({...L,id:undefined,role:undefined,kind:'text',ws:L.ws?L.ws.map(r=>({...r})):null,wt:null,y:Math.min(.95,L.y+.08)});n.id='t'+(nid++);S.texts.push(n);S.tsel=n.id;afterText()};
   $('iDel').onclick=()=>delText(L.id);
   if($('iImp'))$('iImp').onchange=()=>{snap();L.imp=$('iImp').checked;styleSub(L);afterText()};
-  if($('iAll'))$('iAll').onclick=()=>{snap();S.texts.filter(x=>x.kind==='sub').forEach(x=>Object.assign(x,{font:L.font,anim:L.anim,size:x.imp===L.imp?L.size:x.size,color:L.color,bg:L.bg,bga:L.bga,sc:L.sc,box:L.box,stroke:L.stroke,y:L.y,x:L.x,emc:L.emc}));afterText()};
+  if($('iAll'))$('iAll').onclick=()=>{snap();S.texts.filter(x=>x.kind==='sub').forEach(x=>Object.assign(x,{font:L.font,anim:L.anim,size:x.imp===L.imp?L.size:x.size,color:L.color,bg:L.bg,bga:L.bga,sc:L.sc,box:L.box,stroke:L.stroke,y:L.y,x:L.x,emc:L.emc,rot:L.rot||0,sw:L.sw,shb:L.shb,shadow:L.shadow}));afterText()};
 }
 
 /* ---------- text rendering ---------- */
@@ -605,20 +635,22 @@ function drawText(L,t,W,H){
   const setF=()=>{ctx.font=`${FONTS[fam]} ${px}px "${fam}",sans-serif`;if('letterSpacing' in ctx)ctx.letterSpacing=(thai(plain)?0:lsx*u*px/(L.size*u))+'px'};setF();
   if(L.role==='title'&&!plain.includes('\n'))while(px>8&&ctx.measureText(plain).width>W*.88){px*=.94;setF()}
   const tk=toksOf(L.text),lines=[[]];let lw=0;
-  tk.forEach(o=>{if(o.t==='\n'){lines.push([]);lw=0;return}o.w=ctx.measureText(o.t).width;const cur=lines[lines.length-1];if(cur.length&&lw+o.w>W*.88&&o.t.trim()){lines.push([]);lw=0;if(!o.t.trim())return}lines[lines.length-1].push(o);lw+=o.w});
+  tk.forEach(o=>{if(o.t==='\n'){lines.push([]);lw=0;return}const st=L.ws&&o.t.trim()?L.ws.find(r=>o.a>=r.a&&o.a<r.b):null;o.k=st&&st.sc||1;o.c=st&&st.c;
+    if(o.k!==1){const p0=px;px=p0*o.k;setF();o.w=ctx.measureText(o.t).width;px=p0;setF()}else o.w=ctx.measureText(o.t).width;
+    const cur=lines[lines.length-1];if(cur.length&&lw+o.w>W*.88&&o.t.trim()){lines.push([]);lw=0;if(!o.t.trim())return}lines[lines.length-1].push(o);lw+=o.w});
   lines.forEach(l=>{while(l.length&&!l[0].t.trim())l.shift();while(l.length&&!l[l.length-1].t.trim())l.pop()});
-  const lh=px*1.22,cx=L.x*W,cy=L.y*H+dy,top=cy-lh*lines.length/2,lws=lines.map(l=>l.reduce((s,o)=>s+o.w,0)),bw=Math.max(...lws,1);
-  L._bb={x:cx-bw/2-px*.3,y:top-px*.15,w:bw+px*.6,h:lh*lines.length+px*.3};
-  ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
-  const act=L.kara&&L.wt?L.wt.find(r=>t>=r.s&&t<r.e+.08):null;
-  lines.forEach((l,i)=>{const y=top+lh*(i+.5),w=lws[i];if(!l.length||l[0].a>=vis)return;let x=cx-w/2;
-    if(L.box){ctx.save();ctx.globalAlpha*=L.bga==null?1:L.bga;ctx.fillStyle=L.bg;rr(cx-w/2-px*.28,y-lh/2+px*.02,w+px*.56,lh-px*.04,px*.18);ctx.fill();ctx.restore()}
-    l.forEach(o=>{if(o.a>=vis)return;let txt=o.t;if(o.b>vis)txt=graphemes(txt).slice(0,vis-o.a).join('');
+  const lhs=lines.map(l=>px*1.22*Math.max(1,...l.map(o=>o.k))),th=lhs.reduce((a,b)=>a+b,0),cx=L.x*W,cy=L.y*H+dy,top=cy-th/2,lws=lines.map(l=>l.reduce((s,o)=>s+o.w,0)),bw=Math.max(...lws,1);
+  L._bb={x:cx-bw/2-px*.3,y:top-px*.15,w:bw+px*.6,h:th+px*.3};L._c={x:cx,y:cy};L._r=(L.rot||0)*Math.PI/180;
+  ctx.translate(cx,cy);if(L._r)ctx.rotate(L._r);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
+  const act=L.kara&&L.wt?L.wt.find(r=>t>=r.s&&t<r.e+.08):null,sw=L.sw==null?.16:L.sw,shb=L.shb==null?.25:L.shb;let yy=top;
+  lines.forEach((l,i)=>{const lh=lhs[i],y=yy+lh/2,w=lws[i];yy+=lh;if(!l.length||l[0].a>=vis)return;let x=cx-w/2;
+    if(L.box){ctx.save();ctx.globalAlpha*=L.bga==null?1:L.bga;if(L.shadow&&shb){ctx.shadowColor='#0009';ctx.shadowBlur=px*shb;ctx.shadowOffsetY=px*shb*.2}ctx.fillStyle=L.bg;rr(cx-w/2-px*.28,y-lh/2+px*.02,w+px*.56,lh-px*.04,px*.18);ctx.fill();ctx.restore()}
+    l.forEach(o=>{if(o.a>=vis)return;let txt=o.t;if(o.b>vis)txt=graphemes(txt).slice(0,vis-o.a).join('');const p0=px;if(o.k!==1){px=p0*o.k;setF()}
       const on=act&&o.a<act.b&&o.b>act.a&&o.t.trim();
       if(on){ctx.fillStyle=L.emc;rr(x-px*.12,y-lh*.46,o.w+px*.24,lh*.92,px*.16);ctx.fill()}
-      if(L.shadow&&!L.box&&!on){ctx.shadowColor='#0008';ctx.shadowBlur=px*.25}
-      if(L.stroke&&!on){ctx.lineJoin='round';ctx.lineWidth=px*.16;ctx.strokeStyle=L.sc;ctx.strokeText(txt,x,y);ctx.shadowBlur=0}
-      ctx.fillStyle=on?'#111111':o.em?(L.emc||'#ffe14a'):L.color;ctx.fillText(txt,x,y);ctx.shadowBlur=0;x+=o.w})});
+      if(L.shadow&&shb&&!L.box&&!on){ctx.shadowColor='#000b';ctx.shadowBlur=px*shb;ctx.shadowOffsetY=px*shb*.25}
+      if(L.stroke&&sw&&!on){ctx.lineJoin='round';ctx.lineWidth=px*sw;ctx.strokeStyle=L.sc;ctx.strokeText(txt,x,y);ctx.shadowBlur=0;ctx.shadowOffsetY=0}
+      ctx.fillStyle=on?'#111111':o.c?o.c:o.em?(L.emc||'#ffe14a'):L.color;ctx.fillText(txt,x,y);ctx.shadowBlur=0;ctx.shadowOffsetY=0;x+=o.w;if(o.k!==1){px=p0;setF()}})});
   ctx.restore();
 }
 
@@ -640,7 +672,7 @@ function drawFrame(t){
   ctx.restore();S._frame=1}
   else if(!S._frame)return;
   S.texts.forEach(L=>{L._vis=t>=L.start&&t<L.end;if(L._vis)drawText(L,t,W,H)});
-  if(!recording){const L=S.texts.find(x=>x.id===S.tsel);if(L&&L._vis&&L._bb){ctx.save();ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle='#c6f432';ctx.strokeRect(L._bb.x,L._bb.y,L._bb.w,L._bb.h);ctx.restore()}
+  if(!recording){const L=S.texts.find(x=>x.id===S.tsel);if(L&&L._vis&&L._bb){ctx.save();if(L._r){ctx.translate(L._c.x,L._c.y);ctx.rotate(L._r);ctx.translate(-L._c.x,-L._c.y)}ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle='#c6f432';ctx.strokeRect(L._bb.x,L._bb.y,L._bb.w,L._bb.h);ctx.restore()}
     if(guide){ctx.save();ctx.strokeStyle='#ff5fb0';ctx.lineWidth=2;ctx.beginPath();if(guide.x){ctx.moveTo(W/2,0);ctx.lineTo(W/2,H)}if(guide.y){ctx.moveTo(0,H/2);ctx.lineTo(W,H/2)}ctx.stroke();ctx.restore()}}
 }
 function redraw(){if(S.segs.length&&!S.playing)drawFrame(S.t)}
@@ -650,19 +682,20 @@ function ui(t){const f=Math.floor((t%1)*30),s=Math.floor(t);$('tc').textContent=
 
 /* ---------- canvas interaction: select, drag, pinch ---------- */
 const ptr=new Map();let drag=null;
+function inBB(L,p){if(!L._vis||!L._bb)return false;let x=p.x,y=p.y;if(L._r){const c=Math.cos(-L._r),s=Math.sin(-L._r),dx=x-L._c.x,dy=y-L._c.y;x=L._c.x+dx*c-dy*s;y=L._c.y+dx*s+dy*c}return x>=L._bb.x&&x<=L._bb.x+L._bb.w&&y>=L._bb.y&&y<=L._bb.y+L._bb.h}
 function cxy(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*cv.width,y:(e.clientY-r.top)/r.height*cv.height}}
 cv.addEventListener('pointerdown',e=>{if(!S.segs.length||recording)return;const p=cxy(e);ptr.set(e.pointerId,p);
-  if(ptr.size===2&&drag){const [a,b]=[...ptr.values()];drag.pinch=Math.hypot(a.x-b.x,a.y-b.y);drag.size0=drag.L.size;return}
-  const hit=[...S.texts].reverse().find(L=>L._vis&&L._bb&&p.x>=L._bb.x&&p.x<=L._bb.x+L._bb.w&&p.y>=L._bb.y&&p.y<=L._bb.y+L._bb.h);
+  if(ptr.size===2&&drag){const [a,b]=[...ptr.values()];drag.pinch=Math.hypot(a.x-b.x,a.y-b.y);drag.ang0=Math.atan2(b.y-a.y,b.x-a.x);drag.rot0=drag.L.rot||0;drag.size0=drag.L.size;return}
+  const hit=[...S.texts].reverse().find(L=>inBB(L,p));
   if(hit){if(S.playing)stop();cv.setPointerCapture(e.pointerId);snap();drag={L:hit,p0:p,x0:hit.x,y0:hit.y};if(S.tsel!==hit.id){S.tsel=hit.id;tab('text');drawInsp();drawLayers();drawTimeline()}redraw()}
   else if(S.tsel){S.tsel=null;drawInsp();drawLayers();drawTimeline();redraw()}});
 cv.addEventListener('pointermove',e=>{if(!drag||!ptr.has(e.pointerId))return;const p=cxy(e);ptr.set(e.pointerId,p);const L=drag.L;
-  if(ptr.size>=2&&drag.pinch){const [a,b]=[...ptr.values()];L.size=Math.max(.02,Math.min(.35,drag.size0*Math.hypot(a.x-b.x,a.y-b.y)/drag.pinch))}
+  if(ptr.size>=2&&drag.pinch){const [a,b]=[...ptr.values()];L.size=Math.max(.02,Math.min(.35,drag.size0*Math.hypot(a.x-b.x,a.y-b.y)/drag.pinch));let r=drag.rot0+(Math.atan2(b.y-a.y,b.x-a.x)-drag.ang0)*180/Math.PI;r=((r+540)%360)-180;if(Math.abs(r)<4)r=0;L.rot=Math.round(r)}
   else{let x=drag.x0+(p.x-drag.p0.x)/cv.width,y=drag.y0+(p.y-drag.p0.y)/cv.height;guide={};if(Math.abs(x-.5)<.02){x=.5;guide.x=1}if(Math.abs(y-.5)<.015){y=.5;guide.y=1}L.x=Math.max(.02,Math.min(.98,x));L.y=Math.max(.02,Math.min(.98,y))}
   redraw()});
 const up=e=>{ptr.delete(e.pointerId);if(!ptr.size&&drag){drag=null;guide=null;redraw();drawInsp()}else if(drag)drag.pinch=0};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('wheel',e=>{const L=S.texts.find(x=>x.id===S.tsel);if(!L||!L._vis)return;e.preventDefault();L.size=Math.max(.02,Math.min(.35,L.size*(e.deltaY<0?1.06:.94)));redraw()},{passive:false});
+cv.addEventListener('wheel',e=>{const L=S.texts.find(x=>x.id===S.tsel);if(!L||!L._vis)return;e.preventDefault();if(e.shiftKey||e.altKey){L.rot=(((L.rot||0)+(e.deltaY<0?3:-3)+540)%360)-180}else L.size=Math.max(.02,Math.min(.35,L.size*(e.deltaY<0?1.06:.94)));redraw()},{passive:false});
 
 /* ---------- timeline UI ---------- */
 const snapT=t=>{if(!$('oSnap').checked)return t;const P=60/S.bpm/2,n=Math.round(t/P)*P;return Math.abs(n-t)<.12?n:t};
